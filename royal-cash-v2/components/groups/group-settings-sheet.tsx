@@ -1,0 +1,135 @@
+'use client'
+
+import { useState } from 'react'
+import { t } from '@/lib/i18n/dictionary'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { MoneyInput } from '@/components/ui/money-input'
+import { Toggle } from '@/components/ui/toggle'
+import { updateGroupSettingsAction } from '@/app/actions/groups'
+import { FALLBACK_GROUP_BUY_IN, type Group } from '@/lib/domain/types'
+
+type Props = {
+  open: boolean
+  onClose: () => void
+  group: Group
+  isOwner: boolean
+  onSaved: (group: Group) => void
+}
+
+export function GroupSettingsSheet({ open, onClose, ...rest }: Props) {
+  return (
+    <BottomSheet open={open} onClose={onClose} title={t.groups.settings}>
+      {/* Remounts on each open, so the form re-seeds from the current group. */}
+      {open && <SettingsContent onClose={onClose} {...rest} />}
+    </BottomSheet>
+  )
+}
+
+function SettingsContent({
+  onClose,
+  group,
+  isOwner,
+  onSaved,
+}: Omit<Props, 'open'>) {
+  const currentBuyIn = group.default_buy_in ?? FALLBACK_GROUP_BUY_IN
+  const currentCanRemove = group.members_can_remove_players ?? true
+
+  const [name, setName] = useState(group.name)
+  const [buyIn, setBuyIn] = useState(String(currentBuyIn))
+  const [canRemove, setCanRemove] = useState(currentCanRemove)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const parsedBuyIn = parseInt(buyIn, 10)
+  const buyInValid = Number.isInteger(parsedBuyIn) && parsedBuyIn > 0
+  const trimmedName = name.trim()
+  const canSave = buyInValid && (!isOwner || trimmedName.length > 0)
+
+  async function handleSave() {
+    if (!canSave || saving) return
+
+    const patch: {
+      name?: string
+      defaultBuyIn?: number
+      membersCanRemovePlayers?: boolean
+    } = {}
+    if (parsedBuyIn !== currentBuyIn) patch.defaultBuyIn = parsedBuyIn
+    if (isOwner && trimmedName !== group.name) patch.name = trimmedName
+    if (isOwner && canRemove !== currentCanRemove) {
+      patch.membersCanRemovePlayers = canRemove
+    }
+    if (Object.keys(patch).length === 0) {
+      onClose()
+      return
+    }
+
+    setSaving(true)
+    setError('')
+    try {
+      const result = await updateGroupSettingsAction(group.id, patch)
+      if (!result.success) {
+        setError(t.common.error)
+        return
+      }
+      onSaved({
+        ...group,
+        name: patch.name ?? group.name,
+        default_buy_in: patch.defaultBuyIn ?? currentBuyIn,
+        members_can_remove_players:
+          patch.membersCanRemovePlayers ?? currentCanRemove,
+      })
+      onClose()
+    } catch {
+      setError(t.common.error)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      {isOwner && (
+        <Input
+          label={t.groups.groupName}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={80}
+        />
+      )}
+
+      <div>
+        <MoneyInput
+          label={t.groups.defaultBuyIn}
+          value={buyIn}
+          onChange={(e) => setBuyIn(e.target.value.replace(/\D/g, ''))}
+        />
+        <p className="text-xs text-text-muted mt-1.5">{t.groups.defaultBuyInHint}</p>
+      </div>
+
+      <Toggle
+        checked={canRemove}
+        onChange={setCanRemove}
+        disabled={!isOwner}
+        label={t.groups.membersCanRemove}
+        hint={t.groups.membersCanRemoveHint}
+      />
+
+      {!isOwner && (
+        <p className="text-xs text-text-muted">{t.groups.ownerOnlyHint}</p>
+      )}
+
+      {error && <p className="text-sm text-negative text-center">{error}</p>}
+
+      <div className="flex gap-3 pt-1">
+        <Button variant="secondary" fullWidth onClick={onClose}>
+          {t.common.cancel}
+        </Button>
+        <Button fullWidth onClick={handleSave} disabled={!canSave || saving}>
+          {saving ? t.common.loading : t.common.save}
+        </Button>
+      </div>
+    </div>
+  )
+}

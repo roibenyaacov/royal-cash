@@ -1,4 +1,5 @@
 import { CONTACT_EMAIL } from '@/lib/contact'
+import { sheepCreditLines } from '@/lib/display/sheep-photos'
 
 /**
  * The privacy policy and terms, as data rather than two pairs of pages.
@@ -27,7 +28,7 @@ export type LegalDocument = {
 }
 
 /** Shown as "last updated". Bump it whenever the text below changes. */
-export const LEGAL_LAST_UPDATED = '2026-11-10'
+export const LEGAL_LAST_UPDATED = '2026-12-11'
 
 export const privacyHe: LegalDocument = {
   title: 'מדיניות פרטיות',
@@ -198,6 +199,13 @@ export const termsHe: LegalDocument = {
       ],
     },
     {
+      heading: 'קרדיט לתמונות',
+      body: [
+        'תמונות הכבשים שמוצגות כברירת מחדל הן צילומים מ-Wikimedia Commons, בשימוש לפי רישיונות Creative Commons:',
+        ...sheepCreditLines(),
+      ],
+    },
+    {
       heading: 'יצירת קשר',
       body: [CONTACT_EMAIL],
     },
@@ -244,6 +252,13 @@ export const termsEn: LegalDocument = {
       heading: 'Changes',
       body: [
         'These terms may be updated. Continuing to use the app after an update means accepting the updated text.',
+      ],
+    },
+    {
+      heading: 'Photo credits',
+      body: [
+        'The default sheep avatars are photographs from Wikimedia Commons, used under their Creative Commons licences:',
+        ...sheepCreditLines(),
       ],
     },
     {

@@ -10,7 +10,8 @@ import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { Input } from '@/components/ui/input'
 import { InviteLink } from '@/components/ui/invite-link'
 import { IosListGroup, IosListRow } from '@/components/ui/ios-list'
-import { PlusIcon } from '@/components/ui/header-icon-button'
+import { PlusIcon, HeaderIconButton, GearIcon } from '@/components/ui/header-icon-button'
+import { GroupSettingsSheet } from '@/components/groups/group-settings-sheet'
 import { PlayerSheet } from '@/components/groups/player-sheet'
 import { PlayerAvatar } from '@/components/games/player-avatar'
 import { WinPodium } from '@/components/groups/win-podium'
@@ -51,7 +52,7 @@ interface GroupDetailClientProps {
 
 export default function GroupDetailClient({
   groupId,
-  group,
+  group: initialGroup,
   initialPlayers,
   initialGames,
   playerStats,
@@ -60,6 +61,8 @@ export default function GroupDetailClient({
   currentUserId,
 }: GroupDetailClientProps) {
   const router = useRouter()
+  const [group, setGroup] = useState<Group>(initialGroup)
+  const [showSettings, setShowSettings] = useState(false)
   const [players, setPlayers] = useState<Player[]>(initialPlayers)
   const [showAddPlayer, setShowAddPlayer] = useState(false)
   const [playerName, setPlayerName] = useState('')
@@ -71,6 +74,8 @@ export default function GroupDetailClient({
   const [showArchive, setShowArchive] = useState(false)
 
   const isOwner = currentUserId === group.owner_id
+  // Groups that predate migration 035 behave as "everyone may remove".
+  const canRemovePlayers = isOwner || group.members_can_remove_players !== false
 
   const statsByPlayer = useMemo(
     () => new Map(playerStats.map((s) => [s.player_id, s])),
@@ -137,7 +142,18 @@ export default function GroupDetailClient({
 
   return (
     <>
-      <PageHeader title={group.name} showBack />
+      <PageHeader
+        title={group.name}
+        showBack
+        action={
+          <HeaderIconButton
+            label={t.groups.settings}
+            onClick={() => setShowSettings(true)}
+          >
+            <GearIcon />
+          </HeaderIconButton>
+        }
+      />
 
       <main className="flex-1 px-4 py-4 flex flex-col gap-3 overflow-y-auto min-h-0">
         <section className="grid grid-cols-2 gap-2">
@@ -360,7 +376,7 @@ export default function GroupDetailClient({
         groupId={groupId}
         currentUserId={currentUserId}
         canViewPrivate={selectedPlayerCanViewPrivate}
-        isOwner={isOwner}
+        canRemove={canRemovePlayers}
         onClose={() => setSelectedPlayer(null)}
         onPlayerLinked={(linked) => {
           setPlayers((prev) =>
@@ -371,6 +387,17 @@ export default function GroupDetailClient({
         onPlayerRemoved={(playerId) => {
           setPlayers((prev) => prev.filter((p) => p.id !== playerId))
           setSelectedPlayer(null)
+        }}
+      />
+
+      <GroupSettingsSheet
+        open={showSettings}
+        onClose={() => setShowSettings(false)}
+        group={group}
+        isOwner={isOwner}
+        onSaved={(next) => {
+          setGroup(next)
+          router.refresh()
         }}
       />
 

@@ -19,7 +19,8 @@ type Props = {
   groupId: string
   currentUserId: string | null
   canViewPrivate: boolean
-  isOwner?: boolean
+  /** The owner, or any member when the group allows it. */
+  canRemove?: boolean
   onClose: () => void
   onPlayerLinked?: (player: Player) => void
   onPlayerRemoved?: (playerId: string) => void
@@ -32,7 +33,7 @@ export function PlayerSheet({
   groupId,
   currentUserId,
   canViewPrivate,
-  isOwner = false,
+  canRemove = false,
   onClose,
   onPlayerLinked,
   onPlayerRemoved,
@@ -232,7 +233,7 @@ export function PlayerSheet({
           </Link>
         )}
 
-        {isOwner && (
+        {canRemove && (
           <Button
             variant="danger"
             fullWidth

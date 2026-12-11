@@ -1,18 +1,19 @@
 'use client'
 
 import {
-  forwardRef,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { t } from '@/lib/i18n/dictionary'
 import { resolveSeatNames } from '@/lib/display/seat-names'
 import { PlayerAvatar } from '@/components/games/player-avatar'
 import { impact } from '@/lib/native/feedback'
-import { useSeatArrange } from '@/hooks/use-seat-arrange'
+import { moveSeat, useSeatArrange } from '@/hooks/use-seat-arrange'
 import { hashString as hashSeed } from '@/lib/display/avatar'
 import type { BuyIn, CashOut, Currency } from '@/lib/domain/types'
 
@@ -71,7 +72,26 @@ export function PokerTable({
   const symbol = t.currency[currency]
 
   const seatIds = useMemo(() => seats.map((s) => s.id), [seats])
-  const noopReorder = useCallback(() => {}, [])
+  const seatKey = seatIds.join('|')
+
+  // The order just dropped, held until the seats prop catches up. Without it
+  // the table snaps back to the old order for a frame between letting go and
+  // the optimistic update landing, and the seats visibly bounce.
+  const [pendingOrder, setPendingOrder] = useState<{
+    order: string[]
+    fromKey: string
+  } | null>(null)
+  const commitReorder = useCallback(
+    (next: string[]) => {
+      setPendingOrder({ order: next, fromKey: seatKey })
+      onReorder?.(next)
+    },
+    [onReorder, seatKey],
+  )
+  const baseIds =
+    pendingOrder && pendingOrder.fromKey === seatKey
+      ? pendingOrder.order
+      : seatIds
   const {
     state: arrange,
     registerSeat,
@@ -81,8 +101,8 @@ export function PokerTable({
     stopArranging,
     suppressNextClick,
   } = useSeatArrange({
-    orderedIds: seatIds,
-    onReorder: onReorder ?? noopReorder,
+    orderedIds: baseIds,
+    onReorder: commitReorder,
     disabled: readOnly || !onReorder,
   })
 
@@ -93,11 +113,59 @@ export function PokerTable({
   // widened only as far as it takes to keep two seats apart.
   const seatLabels = useMemo(() => resolveSeatNames(seats), [seats])
 
+  // What is on screen: the base order with the held seat already moved to
+  // where it would land. The other seats slide there live as the finger moves.
+  const displaySeats = useMemo(() => {
+    const byId = new Map(seats.map((s) => [s.id, s]))
+    let ids = baseIds
+    if (arrange.draggingId && arrange.dropIndex !== null) {
+      ids = moveSeat(baseIds, arrange.draggingId, arrange.dropIndex)
+    }
+    return ids
+      .map((id) => byId.get(id))
+      .filter((s): s is TableSeatData => !!s)
+  }, [seats, baseIds, arrange.draggingId, arrange.dropIndex])
+  const displayKey = displaySeats.map((s) => s.id).join('|')
+
+  // FLIP: when a seat changes place, start it at its old spot and let it
+  // glide to the new one, instead of teleporting.
+  const tableRef = useRef<HTMLDivElement>(null)
+  const seatWrappers = useRef(new Map<string, HTMLElement>())
+  const lastPositions = useRef(new Map<string, { x: number; y: number }>())
+  const draggingIdForFlip = arrange.draggingId
+  useLayoutEffect(() => {
+    const table = tableRef.current
+    if (!table) return
+    const origin = table.getBoundingClientRect()
+    const next = new Map<string, { x: number; y: number }>()
+    seatWrappers.current.forEach((el, id) => {
+      const r = el.getBoundingClientRect()
+      const pos = { x: r.left - origin.left, y: r.top - origin.top }
+      next.set(id, pos)
+      const prev = lastPositions.current.get(id)
+      if (!prev || id === draggingIdForFlip) return
+      const dx = prev.x - pos.x
+      const dy = prev.y - pos.y
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return
+      el.style.transition = 'none'
+      el.style.transform = `translate(${dx}px, ${dy}px)`
+      void el.offsetWidth
+      el.style.transition = 'transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1)'
+      el.style.transform = ''
+    })
+    lastPositions.current = next
+  }, [displayKey, draggingIdForFlip])
+
+  const draggedSeat = arrange.draggingId
+    ? seats.find((s) => s.id === arrange.draggingId) ?? null
+    : null
+
   // top + bottom caps, the rest alternate down the right and left rails so the
   // two columns stay balanced (right gets the extra seat on odd counts).
-  const top = seats[0] ?? null
-  const bottom = seats.length > 1 ? seats[seats.length - 1] : null
-  const middle = seats.slice(1, Math.max(1, seats.length - 1))
+  const top = displaySeats[0] ?? null
+  const bottom =
+    displaySeats.length > 1 ? displaySeats[displaySeats.length - 1] : null
+  const middle = displaySeats.slice(1, Math.max(1, displaySeats.length - 1))
 
   const right: TableSeatData[] = []
   const left: TableSeatData[] = []
@@ -110,50 +178,51 @@ export function PokerTable({
   }))
 
   const renderSeat = (seat: TableSeatData) => {
-    const index = seatIds.indexOf(seat.id)
     const isDragging = arrange.draggingId === seat.id
     return (
-      <TableSeat
+      <div
         key={seat.id}
-        ref={(el) => registerSeat(seat.id, el)}
-        playerId={seat.id}
-        avatarSeed={seat.avatarSeed ?? seat.id}
-        avatarUrl={seat.avatarUrl ?? null}
-        name={seatLabels.get(seat.id) ?? seat.name}
-        fullName={seat.name}
-        buyIns={seat.buyIns}
-        cashOut={seat.cashOut}
-        defaultBuyIn={defaultBuyIn}
-        currency={currency}
-        readOnly={readOnly}
-        arranging={arrange.arranging}
-        dragging={isDragging}
-        dropTarget={
-          arrange.draggingId !== null &&
-          !isDragging &&
-          arrange.dropIndex === index
-        }
-        dragOffset={isDragging ? arrange.dragOffset : null}
-        onPointerDown={(e) => canArrange && onSeatPointerDown(seat.id, e)}
-        onPointerLeave={cancelPress}
-        // A host at a real table is looking at the chips, not the screen.
-        // The tap they feel is how they know the buy-in registered.
-        onAddDefault={() => {
-          void impact('medium')
-          onAddDefault(seat.id)
+        ref={(el) => {
+          registerSeat(seat.id, el)
+          if (el) seatWrappers.current.set(seat.id, el)
+          else seatWrappers.current.delete(seat.id)
         }}
-        onRemoveDefault={() => {
-          void impact('light')
-          onRemoveDefault(seat.id)
-        }}
-        onSetCount={(count) => onSetCount(seat.id, count)}
-        onClick={() => {
-          // A long press that turned into a drag must not also open the
-          // manage sheet when the finger comes up.
-          if (suppressNextClick || arrange.arranging) return
-          onSeatClick(seat.id)
-        }}
-      />
+        className="will-change-transform"
+      >
+        <TableSeat
+          playerId={seat.id}
+          avatarSeed={seat.avatarSeed ?? seat.id}
+          avatarUrl={seat.avatarUrl ?? null}
+          name={seatLabels.get(seat.id) ?? seat.name}
+          fullName={seat.name}
+          buyIns={seat.buyIns}
+          cashOut={seat.cashOut}
+          defaultBuyIn={defaultBuyIn}
+          currency={currency}
+          readOnly={readOnly}
+          arranging={arrange.arranging}
+          placeholder={isDragging}
+          onPointerDown={(e) => canArrange && onSeatPointerDown(seat.id, e)}
+          onPointerLeave={cancelPress}
+          // A host at a real table is looking at the chips, not the screen.
+          // The tap they feel is how they know the buy-in registered.
+          onAddDefault={() => {
+            void impact('medium')
+            onAddDefault(seat.id)
+          }}
+          onRemoveDefault={() => {
+            void impact('light')
+            onRemoveDefault(seat.id)
+          }}
+          onSetCount={(count) => onSetCount(seat.id, count)}
+          onClick={() => {
+            // A long press that turned into a drag must not also open the
+            // manage sheet when the finger comes up.
+            if (suppressNextClick || arrange.arranging) return
+            onSeatClick(seat.id)
+          }}
+        />
+      </div>
     )
   }
 
@@ -183,7 +252,10 @@ export function PokerTable({
         </p>
       )}
 
-      <div className="relative mx-auto w-full max-w-[340px] min-h-[240px] py-3">
+      <div
+        ref={tableRef}
+        className="relative mx-auto w-full max-w-[340px] min-h-[240px] py-3"
+      >
       {/* Felt + gold rail — a contained oval table */}
       <div className="absolute inset-0 rounded-full p-1.5 bg-gradient-to-b from-[#caa85a] via-[#9a7c3a] to-[#6b5421] shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
         <div className="h-full w-full rounded-full border border-black/40 bg-[radial-gradient(ellipse_at_50%_38%,#56565d_0%,#3a3a40_52%,#26262b_100%)] shadow-[inset_0_2px_22px_rgba(0,0,0,0.45)]" />
@@ -200,6 +272,11 @@ export function PokerTable({
         <p className="mt-0.5 text-[11px] text-[#dcdce0]/80">
           {t.game.activePlayers}: {seats.length}
         </p>
+        {seats.length === 0 && (
+          <p className="mt-2 max-w-[200px] text-[11px] text-[#dcdce0]/60">
+            {t.game.emptyTable}
+          </p>
+        )}
       </div>
 
       {/* Seats */}
@@ -218,6 +295,37 @@ export function PokerTable({
         )}
         </div>
       </div>
+
+      {draggedSeat &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            aria-hidden
+            className="pointer-events-none fixed z-[100]"
+            style={{
+              left: arrange.dragPoint.x - arrange.grabOffset.x,
+              top: arrange.dragPoint.y - arrange.grabOffset.y,
+              width: arrange.dragSize.width || undefined,
+            }}
+          >
+            <div className="flex scale-110 flex-col items-center gap-1 drop-shadow-[0_10px_18px_rgba(0,0,0,0.55)]">
+              <div className="rounded-full p-[1.5px] bg-gradient-to-b from-[#e0c476] to-[#9a7c3a] shadow-[0_0_10px_rgba(201,168,76,0.7)]">
+                <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-black/40">
+                  <PlayerAvatar
+                    playerId={draggedSeat.avatarSeed ?? draggedSeat.id}
+                    imageUrl={draggedSeat.avatarUrl ?? null}
+                    name={draggedSeat.name}
+                    size={36}
+                  />
+                </div>
+              </div>
+              <div className="rounded-2xl border border-accent/60 bg-surface px-2 py-1 text-[11px] font-semibold text-text-primary">
+                {seatLabels.get(draggedSeat.id) ?? draggedSeat.name}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
@@ -251,12 +359,8 @@ type TableSeatProps = {
   avatarUrl: string | null
   /** The table is in arrange mode — seats jiggle and steppers stand down. */
   arranging: boolean
-  /** This seat is the one being held. */
-  dragging: boolean
-  /** The held seat would land here on release. */
-  dropTarget: boolean
-  /** Live px offset while held, else null. */
-  dragOffset: { x: number; y: number } | null
+  /** This seat is being held — it shows as a faint gap where it will land. */
+  placeholder: boolean
   onPointerDown: (e: React.PointerEvent) => void
   onPointerLeave: () => void
   /** Short label shown on the seat — usually just the first name. */
@@ -274,7 +378,7 @@ type TableSeatProps = {
   onClick: () => void
 }
 
-const TableSeat = forwardRef<HTMLDivElement, TableSeatProps>(function TableSeat(
+function TableSeat(
   {
     playerId,
     avatarSeed,
@@ -287,17 +391,14 @@ const TableSeat = forwardRef<HTMLDivElement, TableSeatProps>(function TableSeat(
     currency,
     readOnly,
     arranging,
-    dragging,
-    dropTarget,
-    dragOffset,
+    placeholder,
     onPointerDown,
     onPointerLeave,
     onAddDefault,
     onRemoveDefault,
     onSetCount,
     onClick,
-  },
-  ref,
+  }: TableSeatProps,
 ) {
   const symbol = t.currency[currency]
   const totalBuyIn = buyIns.reduce((s, b) => s + b.amount, 0)
@@ -330,26 +431,20 @@ const TableSeat = forwardRef<HTMLDivElement, TableSeatProps>(function TableSeat(
 
   return (
     <div
-      ref={ref}
       onPointerDown={onPointerDown}
       onPointerLeave={onPointerLeave}
-      className={`flex w-[96px] max-w-full flex-col items-center gap-1 ${
-        arranging ? 'seat-jiggle touch-none select-none' : ''
-      } ${dragging ? 'z-50 scale-110 opacity-90' : ''} ${
-        dropTarget ? 'rounded-2xl ring-2 ring-accent/70' : ''
+      // No callout menu / text selection on long press (iOS).
+      onContextMenu={(e) => e.preventDefault()}
+      className={`flex w-[96px] max-w-full flex-col items-center gap-1 select-none [-webkit-touch-callout:none] transition-opacity ${
+        arranging && !placeholder ? 'seat-jiggle touch-none' : ''
+      } ${arranging ? 'touch-none' : ''} ${
+        placeholder ? 'opacity-25 rounded-2xl outline-2 outline-dashed outline-accent/60' : ''
       }`}
       style={
-        dragging && dragOffset
-          ? {
-              transform: `translate(${dragOffset.x}px, ${dragOffset.y}px) scale(1.1)`,
-              // Follow the finger exactly — no easing lag while dragging.
-              transition: 'none',
-              animation: 'none',
-            }
-          : // Desynchronise the wobble so the seats do not shake in lockstep.
-            ({
-              '--jiggle-delay': `${(hashSeed(playerId) % 7) * 0.04}s`,
-            } as React.CSSProperties)
+        // Desynchronise the wobble so the seats do not shake in lockstep.
+        {
+          '--jiggle-delay': `${(hashSeed(playerId) % 7) * 0.04}s`,
+        } as React.CSSProperties
       }
     >
       {/* Tap avatar + name to open the player manage sheet */}
@@ -406,7 +501,10 @@ const TableSeat = forwardRef<HTMLDivElement, TableSeatProps>(function TableSeat(
 
       {/* Stepper — hidden for non-managers (read-only view) */}
       {!readOnly && !arranging && (
-        <div className="flex items-center gap-0.5 rounded-full border border-border bg-surface/90 p-0.5 backdrop-blur-sm">
+        <div
+          data-no-drag
+          className="flex items-center gap-0.5 rounded-full border border-border bg-surface/90 p-0.5 backdrop-blur-sm"
+        >
           <button
             type="button"
             onClick={onRemoveDefault}
@@ -445,4 +543,4 @@ const TableSeat = forwardRef<HTMLDivElement, TableSeatProps>(function TableSeat(
       )}
     </div>
   )
-})
+}

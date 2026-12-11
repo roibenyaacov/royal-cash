@@ -15,9 +15,16 @@ export type Group = {
   id: string
   name: string
   owner_id: string
+  /** Buy-in every new table in this group starts with (migration 035). */
+  default_buy_in?: number
+  /** Any member, not just the owner, may remove roster players (migration 035). */
+  members_can_remove_players?: boolean
   created_at: string
   updated_at: string
 }
+
+/** Used until migration 035 is applied, and for groups that predate it. */
+export const FALLBACK_GROUP_BUY_IN = 50
 
 export type GroupMemberRole = 'owner' | 'manager' | 'member'
 

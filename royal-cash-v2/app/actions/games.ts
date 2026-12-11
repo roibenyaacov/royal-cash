@@ -91,9 +91,7 @@ export async function createGameAction(
   if (!Number.isInteger(defaultBuyIn) || defaultBuyIn <= 0) {
     throw new Error('Invalid default buy-in')
   }
-  if (playerIds.length === 0) {
-    throw new Error('At least one player required')
-  }
+  // A table may open empty; players are seated from the table screen.
 
   const trimmedName = name.trim()
   if (!trimmedName) throw new Error('Game name required')
@@ -135,6 +133,32 @@ export async function createGameAction(
   // The group page lists active games.
   revalidatePath(`/groups/${groupId}`)
   return game
+}
+
+export async function renameGameAction(
+  gameId: string,
+  name: string,
+): Promise<void> {
+  const trimmed = name.trim()
+  if (!trimmed) throw new Error('Game name required')
+  if (trimmed.length > MAX_GAME_NAME_LENGTH) throw new Error('Game name too long')
+
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+
+  const game = await dbGetGame(supabase, gameId)
+  if (!game) throw new Error('Game not found')
+  await assertGroupMember(supabase, game.group_id, user.id)
+
+  const { error } = await supabase
+    .from('games')
+    .update({ name: trimmed })
+    .eq('id', gameId)
+  if (error) throw error
+
+  revalidatePath(`/groups/${game.group_id}`)
+  revalidateGame(game.group_id, gameId)
 }
 
 // Client-generated row ids so optimistic rows and their persisted/refetched

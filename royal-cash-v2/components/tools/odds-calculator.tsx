@@ -207,10 +207,12 @@ function CardGrid({
 
 // ─── Results glass panel ──────────────────────────────────────────────────────
 
-function ResultsPanel({ result }: { result: SimResult }) {
+function ResultsPanel({ result, runOuts }: { result: SimResult; runOuts: RunOuts }) {
   const pct = (n: number) => (n * 100).toFixed(1)
+  const multi = runOuts > 1
 
   return (
+    <div className="flex flex-col gap-1.5">
     <div
       className="w-full rounded-xl px-4 py-4 flex items-center"
       style={{
@@ -220,7 +222,7 @@ function ResultsPanel({ result }: { result: SimResult }) {
       }}
     >
       <div className="flex-1 flex flex-col items-center border-e border-border/50">
-        <span className="text-[11px] uppercase tracking-widest text-text-muted mb-1">{t.tools.win}</span>
+        <span className="text-[11px] uppercase tracking-widest text-text-muted mb-1">{multi ? t.tools.winAtLeastOne : t.tools.win}</span>
         <div className="flex items-end leading-none">
           <span className="text-4xl font-bold text-positive">{pct(result.win)}</span>
           <span className="text-xl text-positive/70 mb-0.5 ms-0.5">%</span>
@@ -234,12 +236,18 @@ function ResultsPanel({ result }: { result: SimResult }) {
         </div>
       </div>
       <div className="flex-1 flex flex-col items-center">
-        <span className="text-[11px] uppercase tracking-widest text-text-muted mb-1">{t.tools.lose}</span>
+        <span className="text-[11px] uppercase tracking-widest text-text-muted mb-1">{multi ? t.tools.loseAll : t.tools.lose}</span>
         <div className="flex items-end leading-none">
           <span className="text-4xl font-bold text-negative">{pct(result.lose)}</span>
           <span className="text-xl text-negative/70 mb-0.5 ms-0.5">%</span>
         </div>
       </div>
+    </div>
+    {multi && (
+      <p className="text-[11px] text-text-muted text-center px-2">
+        {t.tools.runOutsHint.replace('{runs}', String(runOuts))}
+      </p>
+    )}
     </div>
   )
 }
@@ -266,6 +274,8 @@ export function OddsCalculator() {
 
   const [activeSlot, setActiveSlot] = useState<SlotRef | null>(null)
   const [result, setResult] = useState<SimResult | null>(null)
+  // The run count the shown result was computed with.
+  const [resultRunOuts, setResultRunOuts] = useState<RunOuts>(1)
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
   const villainsContainerRef = useRef<HTMLDivElement>(null)
@@ -401,6 +411,7 @@ export function OddsCalculator() {
         iterations: 10000,
       })
       setResult(res)
+      setResultRunOuts(runOuts)
     })
   }
 
@@ -461,7 +472,10 @@ export function OddsCalculator() {
               <button
                 key={r}
                 type="button"
-                onClick={() => setRunOuts(r)}
+                onClick={() => {
+                  setRunOuts(r)
+                  setResult(null)
+                }}
                 className={`w-10 py-1.5 text-xs font-medium transition-colors ${
                   runOuts === r
                     ? 'bg-accent text-bg'
@@ -593,7 +607,7 @@ export function OddsCalculator() {
 
       {error && <p className="text-sm text-negative text-center">{error}</p>}
 
-      {result && <ResultsPanel result={result} />}
+      {result && <ResultsPanel result={result} runOuts={resultRunOuts} />}
 
       <button
         type="button"

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { t } from '@/lib/i18n/dictionary'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import type { Player } from '@/lib/domain/types'
 
 type Props = {
@@ -11,7 +12,10 @@ type Props = {
   onClose: () => void
   players: Player[]
   managerPlayerIds: string[]
+  gameName: string
   onSave: (managerPlayerIds: string[]) => void
+  /** Rename the table. Only called when the name actually changed. */
+  onRename: (name: string) => void
 }
 
 export function GameSettingsSheet({ open, onClose, ...rest }: Props) {
@@ -30,8 +34,11 @@ function SettingsContent({
   onClose,
   players,
   managerPlayerIds,
+  gameName,
   onSave,
+  onRename,
 }: ContentProps) {
+  const [name, setName] = useState(gameName)
   const [restrict, setRestrict] = useState(managerPlayerIds.length > 0)
   const [selected, setSelected] = useState<Set<string>>(
     new Set(managerPlayerIds),
@@ -47,15 +54,24 @@ function SettingsContent({
   }
 
   const chosen = players.filter((p) => selected.has(p.id)).map((p) => p.id)
-  const canSave = !restrict || chosen.length > 0
+  const trimmedName = name.trim()
+  const canSave = (!restrict || chosen.length > 0) && trimmedName.length > 0
 
   const handleSave = () => {
     if (!canSave) return
+    if (trimmedName !== gameName.trim()) onRename(trimmedName)
     onSave(restrict ? chosen : [])
   }
 
   return (
     <div className="flex flex-col gap-4">
+      <Input
+        label={t.game.gameName}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        maxLength={80}
+      />
+
       <div>
         <h3 className="text-sm text-text-secondary mb-2">
           {t.game.managersQuestion}

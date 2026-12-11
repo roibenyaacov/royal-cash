@@ -6,6 +6,8 @@ import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Input } from '@/components/ui/input'
+import { MoneyInput } from '@/components/ui/money-input'
+import { Toggle } from '@/components/ui/toggle'
 import { createGroupAction } from '@/app/actions/groups'
 import type { Group } from '@/lib/domain/types'
 
@@ -23,12 +25,19 @@ export default function GroupsClient({ initialGroups }: { initialGroups: Group[]
   const [showCreate, setShowCreate] = useState(false)
   const [newGroupName, setNewGroupName] = useState('')
   const [saving, setSaving] = useState(false)
+  const [newBuyIn, setNewBuyIn] = useState('50')
+  const [membersCanRemove, setMembersCanRemove] = useState(true)
+  const parsedBuyIn = parseInt(newBuyIn, 10)
+  const buyInValid = Number.isInteger(parsedBuyIn) && parsedBuyIn > 0
 
   const handleCreate = async () => {
-    if (!newGroupName.trim() || saving) return
+    if (!newGroupName.trim() || !buyInValid || saving) return
     setSaving(true)
     try {
-      const group = await createGroupAction(newGroupName.trim())
+      const group = await createGroupAction(newGroupName.trim(), {
+        defaultBuyIn: parsedBuyIn,
+        membersCanRemovePlayers: membersCanRemove,
+      })
       setGroups((prev) => [group, ...prev])
       setNewGroupName('')
       setShowCreate(false)
@@ -107,7 +116,25 @@ export default function GroupsClient({ initialGroups }: { initialGroups: Group[]
             placeholder="Friday Night Poker"
             autoFocus
           />
-          <Button fullWidth onClick={handleCreate} disabled={!newGroupName.trim() || saving}>
+          <div>
+            <MoneyInput
+              label={t.groups.defaultBuyIn}
+              value={newBuyIn}
+              onChange={(e) => setNewBuyIn(e.target.value.replace(/\D/g, ''))}
+            />
+            <p className="text-xs text-text-muted mt-1.5">{t.groups.defaultBuyInHint}</p>
+          </div>
+          <Toggle
+            checked={membersCanRemove}
+            onChange={setMembersCanRemove}
+            label={t.groups.membersCanRemove}
+            hint={t.groups.membersCanRemoveHint}
+          />
+          <Button
+            fullWidth
+            onClick={handleCreate}
+            disabled={!newGroupName.trim() || !buyInValid || saving}
+          >
             {saving ? t.common.loading : t.groups.createGroup}
           </Button>
         </div>

@@ -70,9 +70,13 @@ export function runSimulation(params: {
       return hole
     })
 
-    let runWins = 0
-    let runTies = 0
-    let runLosses = 0
+    // With several run-outs the question people ask is "how often do I take
+    // down at least one of the boards?", not the average share across runs.
+    // So each iteration is classified once: a win if any run was won
+    // outright, otherwise a tie if any run was split, otherwise a loss
+    // (every run lost). With one run this is the ordinary equity split.
+    let wonAny = false
+    let tiedAny = false
 
     for (let run = 0; run < runOuts; run++) {
       const runBoard = [...board, ...shuffled.slice(offset + run * boardNeeded, offset + (run + 1) * boardNeeded)]
@@ -81,19 +85,18 @@ export function runSimulation(params: {
       const villainScores = resolvedVillains.map((hole) => scoreHand(hole, runBoard, gameType))
       const bestScore = Math.max(heroScore, ...villainScores)
 
-      if (heroScore < bestScore) {
-        runLosses++
-      } else {
-        const tiedAtBest =
-          1 + villainScores.filter((s) => s === bestScore).length
-        if (heroScore === bestScore && tiedAtBest === 1) runWins++
-        else runTies++
+      if (heroScore < bestScore) continue
+      const tiedAtBest = villainScores.filter((s) => s === bestScore).length
+      if (tiedAtBest === 0) {
+        wonAny = true
+        break
       }
+      tiedAny = true
     }
 
-    wins += runWins / runOuts
-    ties += runTies / runOuts
-    losses += runLosses / runOuts
+    if (wonAny) wins++
+    else if (tiedAny) ties++
+    else losses++
   }
 
   const total = wins + ties + losses || 1

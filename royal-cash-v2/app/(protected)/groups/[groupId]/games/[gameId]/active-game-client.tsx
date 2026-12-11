@@ -36,6 +36,7 @@ import {
   setCashOutAction,
   clearCashOutAction,
   setGameManagersAction,
+  renameGameAction,
   setSeatOrderAction,
   addExpenseAction,
   updateExpenseAction,
@@ -47,7 +48,7 @@ import {
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { PlayerManageSheet } from '@/components/games/player-manage-sheet'
 import { GameSettingsSheet } from '@/components/games/game-settings-sheet'
-import { HeaderIconButton } from '@/components/ui/header-icon-button'
+import { HeaderIconButton, GearIcon } from '@/components/ui/header-icon-button'
 import type {
   Game,
   Player,
@@ -345,7 +346,10 @@ export default function ActiveGameClient({
   const [showExpenseList, setShowExpenseList] = useState(false)
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null)
   const [expenseError, setExpenseError] = useState('')
-  const [showAddPlayer, setShowAddPlayer] = useState(false)
+  // A freshly opened table is empty — go straight to choosing who is here.
+  const [showAddPlayer, setShowAddPlayer] = useState(
+    () => initialPlayers.length === 0,
+  )
   const [showDeleteGame, setShowDeleteGame] = useState(false)
   const [deletingGame, setDeletingGame] = useState(false)
   const [buyInError, setBuyInError] = useState('')
@@ -1004,6 +1008,20 @@ export default function ActiveGameClient({
     })
   }
 
+  // Seat everyone who is actually here in one go.
+  const handleAddExistingPlayers = (playerIds: string[]) => {
+    for (const id of playerIds) handleAddExistingPlayer(id, true)
+  }
+
+  const handleRenameGame = (name: string) => {
+    const previous = game.name
+    setGame((g) => ({ ...g, name }))
+    renameGameAction(gameId, name).catch((err) => {
+      console.error('Failed to rename game:', err)
+      setGame((g) => ({ ...g, name: previous }))
+    })
+  }
+
   // "Re-add first buy-in to an at-zero player" reuses the +/+default flow.
   const handleAddBuyInToPlayer = (playerId: string) => {
     setShowAddPlayer(false)
@@ -1430,7 +1448,11 @@ export default function ActiveGameClient({
           <button
             type="button"
             onClick={() => setShowAddPlayer(true)}
-            className="flex items-center justify-center gap-2 py-2.5 rounded-xl border border-dashed border-border text-text-muted text-sm active:bg-surface-elevated transition-colors min-h-[44px]"
+            className={`flex items-center justify-center gap-2 py-2.5 rounded-xl border border-dashed text-sm active:bg-surface-elevated transition-colors min-h-[44px] ${
+              tableSeats.length === 0
+                ? 'border-accent text-accent bg-accent/10 font-medium'
+                : 'border-border text-text-muted'
+            }`}
           >
             <span className="text-lg leading-none">+</span>
             {t.players.addToGame}
@@ -1528,8 +1550,8 @@ export default function ActiveGameClient({
         existingNames={players.map((p) => p.display_name)}
         addingPlayerId={null}
         savingNew={false}
-        onAddExisting={async (playerId, withBuyIn) => {
-          handleAddExistingPlayer(playerId, withBuyIn)
+        onAddExisting={async (playerIds) => {
+          handleAddExistingPlayers(playerIds)
         }}
         onAddBuyInToPlayer={async (playerId) => {
           handleAddBuyInToPlayer(playerId)
@@ -1566,26 +1588,10 @@ export default function ActiveGameClient({
         onClose={() => setShowSettings(false)}
         players={visiblePlayers}
         managerPlayerIds={managerPlayerIds}
+        gameName={game.name}
         onSave={handleSetManagers}
+        onRename={handleRenameGame}
       />
     </>
-  )
-}
-
-function GearIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="w-[18px] h-[18px]"
-      aria-hidden
-    >
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-    </svg>
   )
 }

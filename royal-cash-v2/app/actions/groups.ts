@@ -3,13 +3,21 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { resolveUserDisplayName } from '@/lib/auth/display-name'
-import { createGroup as dbCreateGroup, archiveGroup as dbArchiveGroup } from '@/lib/db/groups'
+import {
+  createGroup as dbCreateGroup,
+  archiveGroup as dbArchiveGroup,
+  updateGroupSettings as dbUpdateGroupSettings,
+  type UpdateGroupSettingsError,
+} from '@/lib/db/groups'
 import { createPlayer } from '@/lib/db/players'
 import type { Group } from '@/lib/domain/types'
 
 const MAX_GROUP_NAME_LENGTH = 80
 
-export async function createGroupAction(name: string): Promise<Group> {
+export async function createGroupAction(
+  name: string,
+  settings?: { defaultBuyIn: number; membersCanRemovePlayers: boolean },
+): Promise<Group> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Not authenticated')
@@ -20,7 +28,14 @@ export async function createGroupAction(name: string): Promise<Group> {
     throw new Error('Group name too long')
   }
 
-  const group = await dbCreateGroup(supabase, trimmed, user.id)
+  if (
+    settings &&
+    (!Number.isInteger(settings.defaultBuyIn) || settings.defaultBuyIn <= 0)
+  ) {
+    throw new Error('Invalid default buy-in')
+  }
+
+  const group = await dbCreateGroup(supabase, trimmed, user.id, settings)
 
   const { data: profile } = await supabase
     .from('profiles')
@@ -63,4 +78,38 @@ export async function archiveGroupAction(groupId: string): Promise<void> {
 
   await dbArchiveGroup(supabase, groupId)
   revalidatePath('/groups')
+}
+
+export async function updateGroupSettingsAction(
+  groupId: string,
+  patch: {
+    name?: string
+    defaultBuyIn?: number
+    membersCanRemovePlayers?: boolean
+  },
+): Promise<{ success: true } | { success: false; error: UpdateGroupSettingsError }> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: 'not_authenticated' }
+
+  if (
+    patch.defaultBuyIn !== undefined &&
+    (!Number.isInteger(patch.defaultBuyIn) || patch.defaultBuyIn <= 0)
+  ) {
+    return { success: false, error: 'invalid_buy_in' }
+  }
+  if (patch.name !== undefined) {
+    const trimmed = patch.name.trim()
+    if (!trimmed || trimmed.length > MAX_GROUP_NAME_LENGTH) {
+      return { success: false, error: 'invalid_name' }
+    }
+    patch = { ...patch, name: trimmed }
+  }
+
+  const result = await dbUpdateGroupSettings(supabase, groupId, patch)
+  if (result.success) {
+    revalidatePath('/groups')
+    revalidatePath(`/groups/${groupId}`)
+  }
+  return result
 }

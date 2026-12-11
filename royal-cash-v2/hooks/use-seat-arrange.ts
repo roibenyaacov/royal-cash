@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { impact } from '@/lib/native/feedback'
 
 // ---------------------------------------------------------------------------
 // Rearranging the seats, iOS-home-screen style.
@@ -8,17 +9,21 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 // Built on pointer events rather than HTML5 drag-and-drop, which does not fire
 // for touch on iOS Safari — and this table is used on a phone.
 //
-// Two ways in, as asked: a button, or a long press on any seat. A long press
-// both enters arrange mode and begins that seat's drag, so holding and moving
-// is one gesture rather than hold, release, then grab again.
+// Two ways in: the arrange button, or a long press on any seat. A long press
+// both enters arrange mode and picks the seat up, so holding and moving is one
+// gesture. In arrange mode a seat is picked up as soon as it is touched.
 //
-// While dragging, the held seat follows the finger and the nearest other seat
-// marks the drop target. Releasing splices the held player into that index and
-// shifts the rest, which is the behaviour people expect from moving an app
-// icon — not a two-way swap.
+// While a seat is held it floats under the finger, and the other seats slide
+// out of the way live — the order on screen is always the order you would get
+// by letting go. That is what makes it feel like moving an app icon rather
+// than aiming at a target.
+//
+// The drop slot is resolved against the slot positions measured when the
+// drag started, not the seats' current positions. The seats are moving while
+// you drag; measuring them would make the target flicker back and forth.
 // ---------------------------------------------------------------------------
 
-const LONG_PRESS_MS = 450
+const LONG_PRESS_MS = 320
 /** Finger slop before a press is treated as a scroll instead of a hold. */
 const MOVE_CANCEL_PX = 10
 
@@ -27,9 +32,14 @@ type Point = { x: number; y: number }
 export type SeatArrangeState = {
   arranging: boolean
   draggingId: string | null
+  /** Where the held seat would land on release, in the original order. */
   dropIndex: number | null
-  /** Live offset for the dragged seat, in px. */
-  dragOffset: Point
+  /** Finger position, viewport px. */
+  dragPoint: Point
+  /** Finger offset inside the held seat, so it does not jump to the finger. */
+  grabOffset: Point
+  /** Size of the held seat when picked up. */
+  dragSize: { width: number; height: number }
 }
 
 type Options = {
@@ -41,19 +51,34 @@ type Options = {
   disabled?: boolean
 }
 
+/** Move `id` to `index`, shifting the rest — the home-screen behaviour. */
+export function moveSeat(ids: string[], id: string, index: number): string[] {
+  const from = ids.indexOf(id)
+  if (from === -1 || index < 0 || index >= ids.length || from === index) {
+    return ids
+  }
+  const next = [...ids]
+  next.splice(from, 1)
+  next.splice(index, 0, id)
+  return next
+}
+
 export function useSeatArrange({ orderedIds, onReorder, disabled }: Options) {
   const [arranging, setArranging] = useState(false)
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dropIndex, setDropIndex] = useState<number | null>(null)
-  const [dragOffset, setDragOffset] = useState<Point>({ x: 0, y: 0 })
+  const [dragPoint, setDragPoint] = useState<Point>({ x: 0, y: 0 })
+  const [grabOffset, setGrabOffset] = useState<Point>({ x: 0, y: 0 })
+  const [dragSize, setDragSize] = useState({ width: 0, height: 0 })
 
-  // Element refs per seat, used to measure drop targets mid-drag.
+  // Element per seat, used to measure the slots when a drag begins.
   const seatRefs = useRef(new Map<string, HTMLElement | null>())
+  /** Slot centres by index, frozen for the duration of one drag. */
+  const slotCentres = useRef<Point[]>([])
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pressOrigin = useRef<Point | null>(null)
   const pressedId = useRef<string | null>(null)
-  const dragStart = useRef<Point | null>(null)
-  // Mirrors state so the pointer handlers, which are bound once, read fresh
+  // Mirrors state so the window listeners, which are bound once, read fresh
   // values without being torn down and rebound on every move.
   const draggingIdRef = useRef<string | null>(null)
   const dropIndexRef = useRef<number | null>(null)
@@ -83,52 +108,55 @@ export function useSeatArrange({ orderedIds, onReorder, disabled }: Options) {
 
     if (heldId && target !== null) {
       const current = orderedIdsRef.current
-      const from = current.indexOf(heldId)
-      if (from !== -1 && from !== target) {
-        const next = [...current]
-        next.splice(from, 1)
-        next.splice(target, 0, heldId)
-        onReorder(next)
-      }
+      const next = moveSeat(current, heldId, target)
+      if (next !== current) onReorder(next)
     }
 
     draggingIdRef.current = null
     dropIndexRef.current = null
-    dragStart.current = null
+    slotCentres.current = []
     setDraggingId(null)
     setDropIndex(null)
-    setDragOffset({ x: 0, y: 0 })
   }, [onReorder])
 
   const beginDrag = useCallback((id: string, origin: Point) => {
+    // Freeze where each slot is, in the current order.
+    slotCentres.current = orderedIdsRef.current.map((seatId) => {
+      const el = seatRefs.current.get(seatId)
+      if (!el) return { x: Number.NaN, y: Number.NaN }
+      const r = el.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    })
+
+    const el = seatRefs.current.get(id)
+    const rect = el?.getBoundingClientRect()
+    setGrabOffset(
+      rect ? { x: origin.x - rect.left, y: origin.y - rect.top } : { x: 0, y: 0 },
+    )
+    setDragSize(rect ? { width: rect.width, height: rect.height } : { width: 0, height: 0 })
+
     draggingIdRef.current = id
-    dragStart.current = origin
     const index = orderedIdsRef.current.indexOf(id)
     dropIndexRef.current = index === -1 ? null : index
     setDraggingId(id)
     setDropIndex(index === -1 ? null : index)
-    setDragOffset({ x: 0, y: 0 })
+    setDragPoint(origin)
+    void impact('medium')
   }, [])
 
-  // Which seat is the finger currently over? Nearest centre wins, so the drop
-  // target still resolves in the gaps between seats around the oval.
+  // Nearest frozen slot centre wins, so the target still resolves in the gaps
+  // between seats around the oval.
   const resolveDropIndex = useCallback((point: Point): number | null => {
     let bestIndex: number | null = null
     let bestDistance = Infinity
-
-    orderedIdsRef.current.forEach((id, index) => {
-      const el = seatRefs.current.get(id)
-      if (!el) return
-      const rect = el.getBoundingClientRect()
-      const cx = rect.left + rect.width / 2
-      const cy = rect.top + rect.height / 2
-      const distance = Math.hypot(point.x - cx, point.y - cy)
+    slotCentres.current.forEach((centre, index) => {
+      if (Number.isNaN(centre.x)) return
+      const distance = Math.hypot(point.x - centre.x, point.y - centre.y)
       if (distance < bestDistance) {
         bestDistance = distance
         bestIndex = index
       }
     })
-
     return bestIndex
   }, [])
 
@@ -150,21 +178,22 @@ export function useSeatArrange({ orderedIds, onReorder, disabled }: Options) {
         return
       }
 
-      if (!draggingIdRef.current || !dragStart.current) return
-
-      // Stops the page scrolling under the finger mid-drag.
+      if (!draggingIdRef.current) return
       e.preventDefault()
-
-      setDragOffset({
-        x: point.x - dragStart.current.x,
-        y: point.y - dragStart.current.y,
-      })
+      setDragPoint(point)
 
       const next = resolveDropIndex(point)
-      if (next !== dropIndexRef.current) {
+      if (next !== null && next !== dropIndexRef.current) {
         dropIndexRef.current = next
         setDropIndex(next)
+        void impact('light')
       }
+    }
+
+    // iOS starts a native scroll from touchmove regardless of pointer events;
+    // only cancelling the touch itself keeps the page still under the seat.
+    function handleTouchMove(e: TouchEvent) {
+      if (draggingIdRef.current && e.cancelable) e.preventDefault()
     }
 
     function handleUp() {
@@ -172,12 +201,13 @@ export function useSeatArrange({ orderedIds, onReorder, disabled }: Options) {
       if (draggingIdRef.current) endDrag()
     }
 
-    // passive: false so preventDefault above actually suppresses scrolling.
     window.addEventListener('pointermove', handleMove, { passive: false })
+    window.addEventListener('touchmove', handleTouchMove, { passive: false })
     window.addEventListener('pointerup', handleUp)
     window.addEventListener('pointercancel', handleUp)
     return () => {
       window.removeEventListener('pointermove', handleMove)
+      window.removeEventListener('touchmove', handleTouchMove)
       window.removeEventListener('pointerup', handleUp)
       window.removeEventListener('pointercancel', handleUp)
     }
@@ -192,16 +222,17 @@ export function useSeatArrange({ orderedIds, onReorder, disabled }: Options) {
   const onSeatPointerDown = useCallback(
     (id: string, e: React.PointerEvent) => {
       if (disabled) return
+      // Leave the steppers and the count field alone.
+      const target = e.target as HTMLElement | null
+      if (target?.closest('[data-no-drag]')) return
       const origin = { x: e.clientX, y: e.clientY }
 
-      // Already arranging: grab immediately, no hold required.
+      // Already arranging: pick it up straight away.
       if (arranging) {
         beginDrag(id, origin)
         return
       }
 
-      // Otherwise a long press both enters arrange mode and starts the drag,
-      // so the user never has to re-grab the seat they were already holding.
       pressOrigin.current = origin
       pressedId.current = id
       longPressTimer.current = setTimeout(() => {
@@ -230,12 +261,19 @@ export function useSeatArrange({ orderedIds, onReorder, disabled }: Options) {
     setArranging(false)
   }, [endDrag])
 
-  // True once the long press has fired, so the seat's click handler can bow
-  // out instead of opening the manage sheet on release.
+  // True while a seat is held, so the seat's click handler can bow out
+  // instead of opening the manage sheet on release.
   const suppressNextClick = draggingId !== null
 
   return {
-    state: { arranging, draggingId, dropIndex, dragOffset } as SeatArrangeState,
+    state: {
+      arranging,
+      draggingId,
+      dropIndex,
+      dragPoint,
+      grabOffset,
+      dragSize,
+    } as SeatArrangeState,
     registerSeat,
     onSeatPointerDown,
     cancelPress,
