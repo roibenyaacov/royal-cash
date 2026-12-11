@@ -20,14 +20,20 @@ export async function getGroupGames(
 export async function getMyActiveGames(
   supabase: SupabaseClient,
 ): Promise<Game[]> {
+  // The inner join drops games whose group was deleted: archived groups are
+  // invisible to the groups select policy, so they never match.
   const { data, error } = await supabase
     .from('games')
-    .select('*')
+    .select('*, groups!inner(id)')
     .eq('status', 'active')
     .order('created_at', { ascending: false })
 
   if (error) throw error
-  return data ?? []
+  return (data ?? []).map((row) => {
+    const game = { ...row }
+    delete game.groups
+    return game as Game
+  })
 }
 
 export async function getGame(
