@@ -29,12 +29,15 @@ export async function archiveGroup(
   supabase: SupabaseClient,
   groupId: string,
 ): Promise<void> {
-  const { error } = await supabase
-    .from('groups')
-    .update({ archived_at: new Date().toISOString() })
-    .eq('id', groupId)
+  // A plain UPDATE can't work: the SELECT policy hides archived groups, and
+  // Postgres refuses an update whose new row the caller couldn't see.
+  const { data, error } = await supabase.rpc('archive_group', {
+    p_group_id: groupId,
+  })
 
   if (error) throw error
+  const result = data as { success?: boolean; error?: string } | null
+  if (!result?.success) throw new Error(result?.error ?? 'archive_failed')
 }
 
 export type GroupSettings = {
