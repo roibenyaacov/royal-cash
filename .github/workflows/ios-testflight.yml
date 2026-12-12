@@ -66,8 +66,11 @@ jobs:
           cache: 'npm'
           cache-dependency-path: royal-cash-v2/package-lock.json
 
+      # Not `npm ci`: the lock file is produced on Windows, and npm on macOS
+      # wants platform-specific optional packages that a Windows install
+      # never records, so ci refuses the lock file as out of sync.
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       # The shell loads the deployed site, so there is no web build — only
       # the offline fallback in native/www, which is in the repository.
