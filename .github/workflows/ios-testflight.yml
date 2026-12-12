@@ -118,6 +118,20 @@ jobs:
           </plist>
           XML
 
+          # Version, build number and entitlements go on the App target only.
+          # Passed to xcodebuild as settings they would reach every target,
+          # the plugin frameworks included, and App Store Connect rejects an
+          # upload where those share the app's bundle identifier.
+          $PB -c "Set :CFBundleShortVersionString ${{ inputs.version }}" "$PLIST"
+          $PB -c "Set :CFBundleVersion ${{ inputs.build_number }}" "$PLIST"
+
+          PBX=ios/App/App.xcodeproj/project.pbxproj
+          grep -q 'PRODUCT_BUNDLE_IDENTIFIER = app.royalcash;' "$PBX" \
+            || { echo "App target bundle id not found in $PBX"; exit 1; }
+          perl -0pi -e 's/(PRODUCT_BUNDLE_IDENTIFIER = app\.royalcash;)/$1\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = App\/App.entitlements;/g' "$PBX"
+          perl -pi -e 's/MARKETING_VERSION = [^;]+;/MARKETING_VERSION = ${{ inputs.version }};/g; s/CURRENT_PROJECT_VERSION = [^;]+;/CURRENT_PROJECT_VERSION = ${{ inputs.build_number }};/g' "$PBX"
+          grep -n 'CODE_SIGN_ENTITLEMENTS\|MARKETING_VERSION\|CURRENT_PROJECT_VERSION' "$PBX"
+
       - name: Write the App Store Connect key
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -143,10 +157,6 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$TEAM_ID" \
             CODE_SIGN_STYLE=Automatic \
-            CODE_SIGN_ENTITLEMENTS=App/App.entitlements \
-            PRODUCT_BUNDLE_IDENTIFIER=app.royalcash \
-            MARKETING_VERSION="${{ inputs.version }}" \
-            CURRENT_PROJECT_VERSION="${{ inputs.build_number }}" \
             archive
 
       # destination=upload sends the build straight to App Store Connect,
