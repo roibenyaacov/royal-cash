@@ -62,9 +62,25 @@ export function toWebCallbackUrl(openedUrl: string, origin: string): string | nu
   return null
 }
 
+/**
+ * The user closed the sign-in sheet without finishing. Not a failure to
+ * report: the screen just goes back to how it was before the tap.
+ */
+export class OAuthCancelledError extends Error {
+  constructor() {
+    super('Sign-in was cancelled')
+    this.name = 'OAuthCancelledError'
+  }
+}
+
+export function isOAuthCancelled(err: unknown): boolean {
+  return err instanceof Error && err.name === 'OAuthCancelledError'
+}
+
 type UrlOpenListener = { remove: () => Promise<void> | void }
 
 let activeListener: UrlOpenListener | null = null
+let callbackArrived = false
 
 async function closeSystemBrowser(): Promise<void> {
   try {
@@ -90,6 +106,7 @@ async function listenForCallback(): Promise<void> {
     const target = toWebCallbackUrl(url, window.location.origin)
     if (!target) return
 
+    callbackArrived = true
     void closeSystemBrowser()
 
     // Hand the whole URL, query and fragment included, to the web view.
@@ -105,19 +122,40 @@ async function listenForCallback(): Promise<void> {
  * Opens an OAuth URL the way the current platform requires.
  *
  * Returns false on the web, where the caller should navigate normally.
+ *
+ * In the app it settles only when the sign-in sheet closes. If the user
+ * closed it without finishing, it throws OAuthCancelledError so the button
+ * that started it stops saying "signing in…" — otherwise the screen sits
+ * disabled for good, since no page navigation ever comes to reset it. If
+ * sign-in did finish, the web view is already on its way to the callback
+ * page, and the promise is left pending so the button stays busy until it
+ * gets there.
  */
 export async function openOAuthUrl(url: string): Promise<boolean> {
   if (!isNativePlatform()) return false
 
+  let sheetClosed: Promise<void>
   try {
+    callbackArrived = false
     await listenForCallback()
     const { Browser } = await import('@capacitor/browser')
+    sheetClosed = new Promise<void>((resolve) => {
+      void Browser.addListener('browserFinished', () => resolve()).then((handle) => {
+        void sheetClosed.then(() => handle.remove())
+      })
+    })
     await Browser.open({ url, presentationStyle: 'popover' })
-    return true
   } catch (err) {
     console.error('Native OAuth browser failed, falling back to web view:', err)
     void activeListener?.remove()
     activeListener = null
     return false
   }
+
+  await sheetClosed
+  if (callbackArrived) return new Promise<boolean>(() => {})
+
+  void activeListener?.remove()
+  activeListener = null
+  throw new OAuthCancelledError()
 }

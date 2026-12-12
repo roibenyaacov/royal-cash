@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Loading } from '@/components/ui/loading'
 import { useAuth } from '@/hooks/use-auth'
+import { isOAuthCancelled } from '@/lib/native/oauth-bridge'
 import { AppleIcon } from '@/components/ui/apple-icon'
 import {
   consumeGroupInviteAfterAuth,
@@ -95,9 +96,14 @@ export default function GroupInvitePage({
   const startSignIn = async (provider: 'google' | 'apple') => {
     markGroupInviteAfterAuth(token)
     const next = `/invite/group/${token}`
-    await (provider === 'apple'
-      ? signInWithApple(next)
-      : signInWithGoogle(next))
+    try {
+      await (provider === 'apple'
+        ? signInWithApple(next)
+        : signInWithGoogle(next))
+    } catch (err) {
+      // Closing the sign-in sheet is not an error worth surfacing.
+      if (!isOAuthCancelled(err)) throw err
+    }
   }
 
   if (authLoading || state === 'loading') {

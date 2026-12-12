@@ -54,6 +54,13 @@ input[type='number'] {
   font-variant-numeric: tabular-nums;
 }
 
+/* Keeps content out from under the notch and status bar. The app draws
+   edge to edge (viewport-fit=cover, and the iOS shell adds no inset of its
+   own), so anything pinned to the top needs this. */
+@utility safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 @supports (padding-bottom: env(safe-area-inset-bottom)) {
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom);

@@ -188,7 +188,7 @@ export function AppBrandBar() {
 
   if (isLogin) {
     return (
-      <LanguageMenu className="fixed top-0 end-0 z-50 p-4 safe-top" />
+      <LanguageMenu className="fixed top-0 end-0 z-50 p-4 pt-[calc(1rem+env(safe-area-inset-top,0px))]" />
     )
   }
 

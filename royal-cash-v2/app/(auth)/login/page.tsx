@@ -6,6 +6,7 @@ import Image from 'next/image'
 import { GoogleIcon } from '@/components/ui/google-icon'
 import { AppleIcon } from '@/components/ui/apple-icon'
 import { useAuth } from '@/hooks/use-auth'
+import { isOAuthCancelled } from '@/lib/native/oauth-bridge'
 import { useLocale } from '@/lib/i18n/locale-context'
 import { hasSupabasePublicConfig } from '@/lib/supabase/config'
 import { ContactLink } from '@/components/layout/contact-link'
@@ -59,9 +60,11 @@ export default function LoginPage() {
     try {
       await (provider === 'apple' ? signInWithApple() : signInWithGoogle())
     } catch (err) {
+      setLoading(false)
+      // Closing the sign-in sheet just puts the screen back as it was.
+      if (isOAuthCancelled(err)) return
       console.error(`${provider} sign-in failed:`, err)
       setSubmitError(t.auth.loginFailed)
-      setLoading(false)
     }
   }
 
