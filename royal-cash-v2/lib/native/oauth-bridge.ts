@@ -16,25 +16,51 @@ import { isNativePlatform } from '@/lib/native/platform'
  * ============================================
  * HOW IT GETS BACK
  * ============================================
- * Supabase redirects to `https://royalcash.app/auth/callback`. Because
- * that path is claimed as a universal link (see the association file at
- * `app/api/apple-app-site-association/route.ts`), iOS hands the URL to the
- * app rather than opening Safari, and it arrives here as an `appUrlOpen`
+ * Supabase redirects to `app.royalcash://auth/callback`, a custom URL
+ * scheme registered in the app's Info.plist. iOS always hands such a URL to
+ * the app that owns the scheme, and it arrives here as an `appUrlOpen`
  * event.
+ *
+ * Not a universal link (`https://royalcash.app/auth/callback`): iOS does
+ * not reliably open the app for a redirect that happens inside the
+ * sign-in sheet. The callback page just loads in the sheet, the session
+ * lands in the sheet's cookies, and the app itself stays signed out.
  *
  * At that point the web view is still sitting on whatever page started the
  * sign-in, so nothing in it has seen the authorization code. Rather than
- * exchange the code here, the web view is simply navigated to the callback
- * URL — the same page, with the same parameters, that a browser sign-in
- * would have landed on. The Supabase browser client then completes the
- * exchange itself through `detectSessionInUrl`, exactly as on the web.
+ * exchange the code here, the web view is navigated to the ordinary
+ * callback page with the same parameters — exactly what a browser sign-in
+ * would have landed on. The web view started the sign-in, so it holds the
+ * PKCE verifier, and the Supabase browser client completes the exchange
+ * itself through `detectSessionInUrl`, exactly as on the web.
  *
  * Doing it this way keeps one code path for sessions instead of two, and
  * avoids a second, manual `exchangeCodeForSession` racing the automatic
  * one — a code is single-use, and whichever call loses that race fails.
+ *
+ * The scheme URL must be in Supabase → Authentication → URL Configuration
+ * → Redirect URLs, or Supabase falls back to the site URL and the app
+ * never hears back.
  */
 
+export const NATIVE_CALLBACK_URL = 'app.royalcash://auth/callback'
+
 const CALLBACK_PATH = '/auth/callback'
+
+/**
+ * Turns the URL the app was opened with into the page the web view should
+ * load, or null if it is not a sign-in return.
+ *
+ * Exported for tests.
+ */
+export function toWebCallbackUrl(openedUrl: string, origin: string): string | null {
+  if (openedUrl.startsWith(NATIVE_CALLBACK_URL)) {
+    return `${origin}${CALLBACK_PATH}${openedUrl.slice(NATIVE_CALLBACK_URL.length)}`
+  }
+  // A universal link, should one still arrive that way.
+  if (openedUrl.startsWith(`${origin}${CALLBACK_PATH}`)) return openedUrl
+  return null
+}
 
 type UrlOpenListener = { remove: () => Promise<void> | void }
 
@@ -61,13 +87,14 @@ async function listenForCallback(): Promise<void> {
   const { App } = await import('@capacitor/app')
 
   activeListener = await App.addListener('appUrlOpen', ({ url }) => {
-    if (!url.includes(CALLBACK_PATH)) return
+    const target = toWebCallbackUrl(url, window.location.origin)
+    if (!target) return
 
     void closeSystemBrowser()
 
     // Hand the whole URL, query and fragment included, to the web view.
     // The callback page reads it the same way it does in a browser.
-    window.location.assign(url)
+    window.location.assign(target)
 
     void activeListener?.remove()
     activeListener = null

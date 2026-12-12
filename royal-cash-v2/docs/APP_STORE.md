@@ -25,7 +25,8 @@ most likely to get the first submission rejected.
 | Universal links | `/.well-known/apple-app-site-association` (serves 404 until the Team ID is set) | Sign-in cannot return to the app without it. |
 | App icon | `assets/icon.png`, 1024×1024, **no alpha channel** | The old PWA icon has alpha; App Store Connect rejects that on upload. |
 | Offline screen | `native/www/index.html` | The shell loads over the network. Without this, no signal means a blank screen, which review treats as a crash. |
-| CI | `.github/workflows/ios-testflight.yml` | Builds and uploads from a hosted Mac, so shipping does not require owning one. |
+| CI | `.github/workflows/ios-testflight.yml` at the repository root | Builds, signs (automatically, via an App Store Connect API key) and uploads from a hosted Mac, so shipping does not require owning one. |
+| Sign-in return | `app.royalcash://auth/callback` custom scheme, registered in Info.plist by CI | A universal link does not reliably reopen the app from inside the sign-in sheet. |
 
 ### Not done, and not doable from here
 
@@ -71,6 +72,10 @@ the ten-character **Team ID** from Membership when it comes through.
 
 ### Step 3 — Universal links
 
+In Supabase → Authentication → URL Configuration → Redirect URLs, add
+`app.royalcash://auth/callback**`. Without it, sign-in inside the app
+returns to the website instead of the app.
+
 Set `APPLE_APP_ID_PREFIX` to the Team ID in the Vercel project's
 environment variables and redeploy. Then check:
 
@@ -83,19 +88,17 @@ It must return JSON with `"appIDs": ["<TEAMID>.app.royalcash"]` and a
 route deliberately returns 404 — a malformed association file is cached
 hard by Apple's CDN and is worse than an absent one.
 
-### Step 4 — Run the migrations
+### Step 4 — Migrations
 
-In the Supabase SQL editor, in order: **031**, **032**, **033**, **034**.
-
-`034_delete_my_account.sql` is the one that matters for submission. It
-also loosens the `created_by` foreign keys so that deleting an account no
-longer fails — read the comment block at the top before running it.
+Done: everything through 037 is applied, including
+`034_delete_my_account.sql`, which submission depends on.
 
 ### Step 5 — First build
 
-Push to `main`, then run the **iOS TestFlight** workflow manually from the
-Actions tab with a build number of `1`. See the secrets listed at the top
-of the workflow file.
+Create an App Store Connect API key with the **Admin** role and add the
+four secrets listed at the top of `.github/workflows/ios-testflight.yml`.
+Then run the **iOS TestFlight** workflow from the Actions tab with build
+number `1`. Signing is automatic: no certificate or profile to export.
 
 If you do get access to a Mac, the same thing locally is:
 

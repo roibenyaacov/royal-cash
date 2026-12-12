@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ensureAuthorizeApiKey } from '@/lib/supabase/config'
-import { openOAuthUrl } from '@/lib/native/oauth-bridge'
+import { NATIVE_CALLBACK_URL, openOAuthUrl } from '@/lib/native/oauth-bridge'
+import { isNativePlatform } from '@/lib/native/platform'
 
 /**
  * The sign-in providers the app offers.
@@ -13,11 +14,15 @@ import { openOAuthUrl } from '@/lib/native/oauth-bridge'
 export type OAuthProvider = 'google' | 'apple'
 
 function buildOAuthRedirectTo(nextPath?: string): string {
-  const origin = window.location.origin
+  // Inside the iOS shell the provider must send the user back to the app,
+  // not to a web page in the sign-in sheet: see oauth-bridge.ts.
+  const base = isNativePlatform()
+    ? NATIVE_CALLBACK_URL
+    : `${window.location.origin}/auth/callback`
   if (nextPath) {
-    return `${origin}/auth/callback?next=${encodeURIComponent(nextPath)}`
+    return `${base}?next=${encodeURIComponent(nextPath)}`
   }
-  return `${origin}/auth/callback`
+  return base
 }
 
 export async function startOAuth(
