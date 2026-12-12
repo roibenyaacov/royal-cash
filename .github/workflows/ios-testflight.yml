@@ -130,7 +130,12 @@ jobs:
             || { echo "App target bundle id not found in $PBX"; exit 1; }
           perl -0pi -e 's/(PRODUCT_BUNDLE_IDENTIFIER = app\.royalcash;)/$1\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = App\/App.entitlements;/g' "$PBX"
           perl -pi -e 's/MARKETING_VERSION = [^;]+;/MARKETING_VERSION = ${{ inputs.version }};/g; s/CURRENT_PROJECT_VERSION = [^;]+;/CURRENT_PROJECT_VERSION = ${{ inputs.build_number }};/g' "$PBX"
-          grep -n 'CODE_SIGN_ENTITLEMENTS\|MARKETING_VERSION\|CURRENT_PROJECT_VERSION' "$PBX"
+          # iOS 15 is the minimum App Store Connect accepts from April 2027
+          # (ITMS-90068). Capacitor's template still says 14.
+          perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = [^;]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' "$PBX"
+          perl -pi -e "s/platform :ios, '[^']+'/platform :ios, '15.0'/" ios/App/Podfile
+          (cd ios/App && pod install)
+          grep -n 'CODE_SIGN_ENTITLEMENTS\|MARKETING_VERSION\|CURRENT_PROJECT_VERSION\|IPHONEOS_DEPLOYMENT_TARGET' "$PBX"
 
       - name: Write the App Store Connect key
         env:
