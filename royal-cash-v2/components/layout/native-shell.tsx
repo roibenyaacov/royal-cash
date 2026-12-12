@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { deepLinkPath } from '@/lib/native/deep-link'
 import { isNativePlatform } from '@/lib/native/platform'
 
 /**
@@ -28,8 +29,27 @@ export function NativeShell() {
     }
 
     void setUp()
+
+    // Invite and claim links tapped outside the app (WhatsApp, Messages)
+    // bring it forward with the URL; go to that page. See deep-link.ts.
+    let removeLinkListener: (() => void) | null = null
+    void (async () => {
+      try {
+        const { App } = await import('@capacitor/app')
+        const handle = await App.addListener('appUrlOpen', ({ url }) => {
+          const path = deepLinkPath(url)
+          if (path) window.location.assign(path)
+        })
+        if (cancelled) void handle.remove()
+        else removeLinkListener = () => void handle.remove()
+      } catch (err) {
+        console.error('Deep link listener failed:', err)
+      }
+    })()
+
     return () => {
       cancelled = true
+      removeLinkListener?.()
     }
   }, [])
 
