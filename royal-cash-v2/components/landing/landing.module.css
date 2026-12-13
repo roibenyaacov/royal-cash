@@ -1,6 +1,6 @@
 /*
  * The landing page. One ground (the app's near-black), one ink, one accent
- * (the app's gold, on the actions and the open row). Surfaces are told apart
+ * (the app's gold, on the actions). Surfaces are told apart
  * by a step in tone, never a line. Inside the product fragments ([data-ui])
  * the app's own conventions apply.
  *
@@ -395,6 +395,27 @@
   font-size: 13px;
   color: var(--pos);
 }
+.waBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  margin-top: 12px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent) !important;
+  font-weight: 700;
+  transition:
+    background-color 160ms ease,
+    transform 160ms var(--ease);
+}
+.waBtn:hover {
+  background: var(--accent-hover);
+}
+.waBtn:active {
+  transform: scale(0.97);
+}
 .liveWarn {
   margin: 0;
   font-size: 14px;
@@ -402,12 +423,6 @@
   min-height: 72px;
 }
 
-/* ---------------------------------------------------------------- */
-/* The board                                                          */
-/* ---------------------------------------------------------------- */
-.boardSection {
-  margin-top: var(--gap);
-}
 .h2,
 .h2Sticky,
 .ctaHeading {
@@ -417,98 +432,6 @@
   line-height: 1.05;
   margin: 0;
 }
-.boardSection .h2 {
-  padding: 0 var(--m);
-  margin-bottom: 40px;
-}
-.board {
-  list-style: none;
-  margin: 0;
-  padding: 0 12px;
-  display: grid;
-  gap: 4px;
-}
-.row,
-.rowOpen {
-  background: var(--surface);
-  border-radius: var(--radius);
-  transition: background-color 200ms ease;
-}
-.row:hover {
-  background: var(--surface-2);
-}
-.rowOpen {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.rowBtn {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 5fr 2fr 2fr 2fr 1.6fr;
-  align-items: center;
-  gap: 16px;
-  min-height: 72px;
-  padding: 0 calc(var(--m) - 12px) 0 calc(var(--m) - 12px);
-  background: none;
-  border: 0;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.rowName {
-  font-size: var(--t-statement);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-.rowOpen .rowName {
-  font-size: var(--t-h2);
-}
-.rowOpen .rowBtn {
-  min-height: 116px;
-}
-.rowFact {
-  font-size: var(--t-body);
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.rowOpen .rowFact {
-  color: var(--on-accent);
-}
-.statusPos,
-.statusNeg,
-.statusZero {
-  justify-self: end;
-  padding: 8px 14px;
-  border-radius: var(--radius);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--t-body);
-  min-width: 96px;
-  text-align: center;
-}
-.statusPos {
-  background: var(--pos);
-  color: #052e16;
-}
-.statusNeg {
-  background: var(--neg);
-  color: #3b0707;
-}
-.statusZero {
-  background: var(--surface-2);
-  color: var(--ink);
-}
-.rowDetail {
-  padding: 0 calc(var(--m) - 12px) 24px;
-  font-size: var(--t-body);
-  font-variant-numeric: tabular-nums;
-  animation: tick 300ms var(--ease);
-}
-.rowDetail p {
-  margin: 0;
-}
-
 /* ---------------------------------------------------------------- */
 /* How it works: pinned stage                                         */
 /* ---------------------------------------------------------------- */
@@ -517,7 +440,7 @@
   grid-template-columns: repeat(12, 1fr);
   column-gap: 24px;
   padding: 0 var(--m);
-  margin-top: var(--gap);
+  margin-top: clamp(64px, 8vw, 120px);
 }
 .howText {
   grid-column: 1 / span 5;
@@ -1031,22 +954,6 @@
   }
   .navLinks {
     gap: 18px;
-  }
-  .rowBtn {
-    grid-template-columns: 1fr auto;
-    min-height: 64px;
-  }
-  .rowBtn .rowFact {
-    display: none;
-  }
-  .rowName {
-    font-size: 22px;
-  }
-  .rowOpen .rowName {
-    font-size: 28px;
-  }
-  .board {
-    padding: 0 8px;
   }
   .how {
     display: block;

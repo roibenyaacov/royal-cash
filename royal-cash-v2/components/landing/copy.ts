@@ -34,13 +34,10 @@ export type LandingCopy = {
     over: (amount: string) => string
     under: (amount: string) => string
     reset: string
-  }
-  board: {
-    heading: string
-    buyIns: (n: number) => string
-    invested: string
-    cashOut: string
-    open: string
+    share: string
+    summaryTitle: string
+    summaryLine: (from: string, to: string, amount: number) => string
+    summaryClose: string
   }
   how: {
     heading: string
@@ -88,13 +85,10 @@ const he: LandingCopy = {
     over: (a) => `יצאו ${a} יותר ממה שנכנס`,
     under: (a) => `נשארו ${a} בקופה שעוד לא חולקו`,
     reset: 'לאפס',
-  },
-  board: {
-    heading: 'השולחן של הערב',
-    buyIns: (n) => (n === 1 ? 'כניסה אחת' : `${n} כניסות`),
-    invested: 'נכנס',
-    cashOut: 'יצא',
-    open: 'מעביר',
+    share: 'שיתוף בוואטסאפ',
+    summaryTitle: 'Royal Cash - סיכום שולחן',
+    summaryLine: (from, to, amount) => `${from} מעביר ל${to} ${amount}₪`,
+    summaryClose: 'נתראה בערב הבא !',
   },
   how: {
     heading: 'ערב אחד, שלושה רגעים',
@@ -229,13 +223,10 @@ const en: LandingCopy = {
     over: (a) => `${a} more left the table than came in`,
     under: (a) => `${a} still in the pot, not handed out`,
     reset: 'Reset',
-  },
-  board: {
-    heading: "Tonight's table",
-    buyIns: (n) => (n === 1 ? '1 buy-in' : `${n} buy-ins`),
-    invested: 'In',
-    cashOut: 'Out',
-    open: 'Pays',
+    share: 'Share on WhatsApp',
+    summaryTitle: 'Royal Cash - table summary',
+    summaryLine: (from, to, amount) => `${from} pays ${to} ₪${amount}`,
+    summaryClose: 'See you next time!',
   },
   how: {
     heading: 'One night, three moments',
@@ -368,11 +359,10 @@ export const BOARD: { id: string; buyIns: number; out: number; minutes: [string,
   { id: 'alon', buyIns: 1, out: 50, minutes: ['21:00', '01:20'] },
 ]
 
-/** The live fragment in the hero: five players, ₪1,050 in. */
+/** The live fragment in the hero: four players, ₪800 in. */
 export const LIVE_START: { id: string; invested: number; out: number }[] = [
   { id: 'alon', invested: 200, out: 340 },
   { id: 'arel', invested: 300, out: 120 },
-  { id: 'baba', invested: 100, out: 210 },
-  { id: 'yona', invested: 200, out: 50 },
-  { id: 'michael', invested: 250, out: 330 },
+  { id: 'baba', invested: 100, out: 250 },
+  { id: 'yona', invested: 200, out: 90 },
 ]

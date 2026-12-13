@@ -24,11 +24,6 @@ function money(n: number) {
   return `₪${Math.abs(n).toLocaleString('en-US')}`
 }
 
-function signed(n: number) {
-  if (n === 0) return '₪0'
-  return `${n > 0 ? '+' : '−'}${money(n)}`
-}
-
 /** Delay for the n-th part of a section's entrance. */
 function delay(n: number): CSSProperties {
   return { '--d': `${n * 80}ms` } as CSSProperties
@@ -62,6 +57,14 @@ function useReveal(root: React.RefObject<HTMLElement | null>) {
   }, [root])
 }
 
+function WhatsAppIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="currentColor">
+      <path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.1 4.9 4.3 2.4 1 2.9.8 3.4.7.5-.1 1.7-.7 2-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4C2.7 15.6 2.2 13.8 2.2 12 2.2 6.6 6.6 2.2 12 2.2S21.8 6.6 21.8 12 17.4 21.8 12 21.8zM12 0C5.4 0 0 5.4 0 12c0 2.1.6 4.2 1.6 6L0 24l6.2-1.6c1.8 1 3.8 1.5 5.8 1.5 6.6 0 12-5.4 12-12S18.6 0 12 0z" />
+    </svg>
+  )
+}
+
 /* ------------------------------------------------------------------ */
 /* Hero fragment: closing the table, for real.                          */
 /* ------------------------------------------------------------------ */
@@ -80,6 +83,15 @@ function LiveSettle({ c, name }: { c: LandingCopy['live']; name: (id: string) =>
         : [],
     [outs, diff],
   )
+
+  const summary = [
+    c.summaryTitle,
+    c.subtitle,
+    '',
+    ...transfers.map((t) => c.summaryLine(name(t.from), name(t.to), t.amount)),
+    '',
+    c.summaryClose,
+  ].join('\n')
 
   function step(i: number, by: number) {
     setOuts((prev) => prev.map((o, k) => (k === i ? Math.max(0, o + by) : o)))
@@ -101,15 +113,13 @@ function LiveSettle({ c, name }: { c: LandingCopy['live']; name: (id: string) =>
 
       <ul className={s.liveRows}>
         {LIVE_START.map((p, i) => {
-          const net = outs[i] - p.invested
           return (
             <li key={p.id} className={s.liveRow}>
               <Image src={PLAYER.get(p.id)!.sheep} alt="" width={36} height={36} className={s.avatar} />
               <div className={s.liveWho}>
                 <span className={s.liveName}>{name(p.id)}</span>
                 <span className={s.liveIn}>
-                  {c.invested} {money(p.invested)} ·{' '}
-                  <span className={net > 0 ? s.pos : net < 0 ? s.neg : undefined}>{signed(net)}</span>
+                  {c.invested} {money(p.invested)}
                 </span>
               </div>
               <div className={s.stepper}>
@@ -143,6 +153,15 @@ function LiveSettle({ c, name }: { c: LandingCopy['live']; name: (id: string) =>
               ))}
             </ul>
             <p className={s.liveStatus}>{c.balanced(transfers.length)}</p>
+            <a
+              className={s.waBtn}
+              href={`https://wa.me/?text=${encodeURIComponent(summary)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <WhatsAppIcon />
+              {c.share}
+            </a>
           </>
         ) : (
           <p className={s.liveWarn} role="status">
@@ -151,64 +170,6 @@ function LiveSettle({ c, name }: { c: LandingCopy['live']; name: (id: string) =>
         )}
       </div>
     </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* The board: tonight's table as rows.                                  */
-/* ------------------------------------------------------------------ */
-function Board({ c, name, transfers }: { c: LandingCopy['board']; name: (id: string) => string; transfers: SettlementTransfer[] }) {
-  const [open, setOpen] = useState('omri')
-  const { locale } = useLocale()
-
-  function detail(id: string) {
-    const out = transfers.filter((t) => t.from === id)
-    const inn = transfers.filter((t) => t.to === id)
-    const list = (ts: SettlementTransfer[], key: 'to' | 'from') =>
-      ts.map((t) => `${name(t[key])} ${money(t.amount)}`).join(', ')
-    if (locale === 'he') {
-      if (out.length) return `משלם ל${list(out, 'to')}`
-      if (inn.length) return `מקבל מ${list(inn, 'from')}`
-      return 'יצא בדיוק עם מה שנכנס'
-    }
-    if (out.length) return `Pays ${list(out, 'to')}`
-    if (inn.length) return `Gets ${list(inn, 'from')}`
-    return 'Left with exactly what came in'
-  }
-
-  return (
-    <ol data-ui className={s.board}>
-      {BOARD.map((r, i) => {
-        const invested = r.buyIns * BUY_IN
-        const net = r.out - invested
-        const isOpen = r.id === open
-        return (
-          <li key={r.id} className={isOpen ? s.rowOpen : s.row} data-reveal style={delay(i % 4)}>
-            <button type="button" className={s.rowBtn} aria-expanded={isOpen} onClick={() => setOpen(r.id)}>
-              <span className={s.rowName}>{name(r.id)}</span>
-              <span className={s.rowFact}>{c.buyIns(r.buyIns)}</span>
-              <span className={s.rowFact}>
-                {c.invested} {money(invested)}
-              </span>
-              <span className={s.rowFact}>
-                {c.cashOut} {money(r.out)}
-              </span>
-              <span className={net > 0 ? s.statusPos : net < 0 ? s.statusNeg : s.statusZero}>{signed(net)}</span>
-            </button>
-            {isOpen && (
-              <div className={s.rowDetail}>
-                <p>
-                  {c.buyIns(r.buyIns)} · {c.invested} {money(invested)} · {c.cashOut} {money(r.out)}
-                </p>
-                <p>
-                  {r.minutes[0]}–{r.minutes[1]} · {detail(r.id)}
-                </p>
-              </div>
-            )}
-          </li>
-        )
-      })}
-    </ol>
   )
 }
 
@@ -378,14 +339,6 @@ export function Landing() {
               )}
             </div>
           </div>
-        </section>
-
-        {/* Board ------------------------------------------------------ */}
-        <section className={s.boardSection} aria-labelledby="board-h">
-          <h2 id="board-h" className={s.h2} data-reveal>
-            {c.board.heading}
-          </h2>
-          <Board c={c.board} name={name} transfers={boardTransfers} />
         </section>
 
         {/* How it works ---------------------------------------------- */}
