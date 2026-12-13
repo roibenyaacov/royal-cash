@@ -47,3 +47,6 @@ next-env.d.ts
 # Committing it would mean maintaining Xcode-managed files from a machine
 # that cannot open them.
 /ios
+
+# Design-skill working files (direction sheet, inspector screenshots)
+.taste-skill/

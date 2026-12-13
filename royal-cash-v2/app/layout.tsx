@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import Script from 'next/script'
 import './globals.css'
 import { LocaleShell } from '@/components/layout/locale-shell'
 import { getLocale, localeMeta } from '@/lib/i18n/get-translations'
@@ -51,6 +52,14 @@ export const metadata: Metadata = {
   },
 }
 
+/**
+ * The landing page at "/" is for the web. Inside the iOS app (Capacitor
+ * injects its bridge at document start, before this runs) "/" opens on
+ * sign-in exactly as it did before the landing page existed. Signed-in
+ * visitors never reach "/": proxy.ts sends them to /groups.
+ */
+const NATIVE_HOME_REDIRECT = `(function(){try{if(location.pathname!=='/')return;var C=window.Capacitor;if((C&&C.isNativePlatform&&C.isNativePlatform())||(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.bridge)){document.documentElement.style.visibility='hidden';location.replace('/login')}}catch(e){}})()`
+
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
@@ -72,6 +81,9 @@ export default async function RootLayout({
     <html lang={meta.lang} dir={meta.dir} className="h-full" suppressHydrationWarning>
       <body className="min-h-full flex flex-col">
         <LocaleShell initialLocale={locale}>{children}</LocaleShell>
+        <Script id="native-home" strategy="beforeInteractive">
+          {NATIVE_HOME_REDIRECT}
+        </Script>
       </body>
     </html>
   )

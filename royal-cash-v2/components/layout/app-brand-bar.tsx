@@ -186,6 +186,9 @@ export function AppBrandBar() {
   const pathname = usePathname()
   const isLogin = pathname === '/login'
 
+  // The landing page draws its own navigation.
+  if (pathname === '/') return null
+
   if (isLogin) {
     return (
       <LanguageMenu className="fixed top-0 end-0 z-50 p-4 pt-[calc(1rem+env(safe-area-inset-top,0px))]" />

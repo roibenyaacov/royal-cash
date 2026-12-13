@@ -33,7 +33,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  if (isAuthenticated && pathname === '/login') {
+  // The landing page is for people who have not signed in yet.
+  if (isAuthenticated && (pathname === '/login' || pathname === '/')) {
     const url = request.nextUrl.clone()
     url.pathname = '/groups'
     return NextResponse.redirect(url)
