@@ -47,7 +47,9 @@ def main() -> None:
     if not files:
         sys.exit("no screenshots")
     app = os.environ["ASC_APP_ID"]
-    versions = call("GET", f"/apps/{app}/appStoreVersions", params={"filter[appStoreVersionState]": "PREPARE_FOR_SUBMISSION", "filter[platform]": "IOS"})["data"]
+    versions = [v for v in call("GET", f"/apps/{app}/appStoreVersions")["data"]
+                if v["attributes"].get("platform") == "IOS"
+                and "PREPARE_FOR_SUBMISSION" in (v["attributes"].get("appVersionState"), v["attributes"].get("appStoreState"))]
     if not versions:
         sys.exit("no version in Prepare for Submission")
     version = versions[0]["id"]
