@@ -77,7 +77,7 @@ const he: LandingCopy = {
   },
   live: {
     title: 'סגירת שולחן',
-    subtitle: 'שישי אצל אלון',
+    subtitle: 'שישי אצל דביר',
     invested: 'נכנס',
     cashOut: 'יצא עם',
     less: 'פחות 10',
@@ -218,7 +218,7 @@ const en: LandingCopy = {
   },
   live: {
     title: 'Closing the table',
-    subtitle: "Friday at Alon's",
+    subtitle: "Friday at Dvir's",
     invested: 'In',
     cashOut: 'Left with',
     less: '10 less',
@@ -347,13 +347,13 @@ export type SamplePlayer = { id: string; he: string; en: string; sheep: string }
 
 export const PLAYERS: SamplePlayer[] = [
   { id: 'roi', he: 'רועי', en: 'Roi', sheep: '/sheep/sheep-01.jpg' },
-  { id: 'michael', he: 'מיכאל', en: 'Michael', sheep: '/sheep/sheep-02.jpg' },
-  { id: 'block', he: 'בלוק', en: 'Block', sheep: '/sheep/sheep-03.jpg' },
-  { id: 'omri', he: 'עמרי', en: 'Omri', sheep: '/sheep/sheep-04.jpg' },
-  { id: 'baba', he: 'בבה', en: 'Baba', sheep: '/sheep/sheep-05.jpg' },
-  { id: 'yona', he: 'יונה', en: 'Yona', sheep: '/sheep/sheep-06.jpg' },
-  { id: 'arel', he: 'אראל', en: 'Arel', sheep: '/sheep/sheep-07.jpg' },
-  { id: 'alon', he: 'אלון', en: 'Alon', sheep: '/sheep/sheep-08.jpg' },
+  { id: 'michael', he: 'יואב', en: 'Yoav', sheep: '/sheep/sheep-02.jpg' },
+  { id: 'block', he: 'גלעד', en: 'Gilad', sheep: '/sheep/sheep-03.jpg' },
+  { id: 'omri', he: 'רז', en: 'Raz', sheep: '/sheep/sheep-04.jpg' },
+  { id: 'baba', he: "ג'אנה", en: 'Jana', sheep: '/sheep/sheep-05.jpg' },
+  { id: 'yona', he: 'כפיר', en: 'Kfir', sheep: '/sheep/sheep-06.jpg' },
+  { id: 'arel', he: 'יובל', en: 'Yuval', sheep: '/sheep/sheep-07.jpg' },
+  { id: 'alon', he: 'דביר', en: 'Dvir', sheep: '/sheep/sheep-08.jpg' },
 ]
 
 /** A ₪50 buy-in night: 37 buy-ins, ₪1,850 in, ₪1,850 out. */
