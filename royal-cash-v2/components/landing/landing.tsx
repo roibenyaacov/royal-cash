@@ -23,6 +23,7 @@ import {
   landingCopy,
   type LandingCopy,
 } from './copy'
+import { ExpenseSplit, NewTable, OddsLab, ProfitGraph } from './features'
 import s from './landing.module.css'
 
 const BUY_IN = 50
@@ -127,7 +128,7 @@ function LiveSettle({ c, name }: { c: LandingCopy['live']; name: (id: string) =>
               <div className={s.liveWho}>
                 <span className={s.liveName}>{name(p.id)}</span>
                 <span className={s.liveIn}>
-                  {c.invested} {money(p.invested)}
+                  {c.invested(money(p.invested))}
                 </span>
               </div>
               <div className={s.stepper}>
@@ -313,52 +314,13 @@ function HowStage({
   transfers: SettlementTransfer[]
   locale: 'he' | 'en'
 }) {
-  const seated = new Set(['roi', 'michael', 'block', 'omri', 'baba', 'arel'])
-  const pot = BOARD.reduce((a, r) => a + r.buyIns * BUY_IN, 0)
-
   return (
     <div data-ui className={s.stage}>
       <div className={s.state} data-active={step === 0} aria-hidden={step !== 0}>
-        <p className={s.sheetTitle}>{c.setup.title}</p>
-        <label className={s.fieldLabel}>{c.setup.buyIn}</label>
-        <div className={s.field}>
-          <span>{BUY_IN}</span>
-          <span className={s.muted}>₪</span>
-        </div>
-        <p className={s.fieldLabel}>{c.setup.players}</p>
-        <div className={s.chips}>
-          {PLAYERS.map((p) => (
-            <span key={p.id} className={seated.has(p.id) ? s.chipOn : s.chip}>
-              {locale === 'he' ? p.he : p.en}
-            </span>
-          ))}
-        </div>
-        <span className={s.sheetBtn}>{c.setup.open}</span>
+        <NewTable c={c.setup} name={name} />
       </div>
 
       <div className={s.state} data-active={step === 1} aria-hidden={step !== 1}>
-        <div className={s.potBox}>
-          <p className={s.potLabel}>{c.table.pot}</p>
-          <p className={s.potValue}>{money(pot)}</p>
-          <p className={s.potSub}>{c.table.active(BOARD.length)}</p>
-        </div>
-        <ul className={s.seats}>
-          {BOARD.slice(0, 5).map((r, i) => (
-            <li key={r.id} className={i === 0 ? s.seatHot : s.seat}>
-              <Image src={PLAYER.get(r.id)!.sheep} alt="" width={32} height={32} className={s.avatar} />
-              <span className={s.seatName}>{name(r.id)}</span>
-              <span className={s.gold}>{money(r.buyIns * BUY_IN)}</span>
-              <span className={s.seatStep}>
-                <span>+</span>
-                <span>{r.buyIns}</span>
-                <span>−</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className={s.state} data-active={step === 2} aria-hidden={step !== 2}>
         <div className={s.chat}>
           <p className={s.chatHeader}>{c.chat.header}</p>
           <div className={s.bubble} dir={locale === 'he' ? 'rtl' : 'ltr'}>
@@ -494,7 +456,7 @@ export function Landing() {
               >
                 <p className={s.stepTitle}>{st.title}</p>
                 <p className={s.stepBody}>{st.body}</p>
-                <div className={s.stepStage} aria-hidden>
+                <div className={s.stepStage}>
                   <HowStage c={c.how} step={i} name={name} transfers={boardTransfers} locale={locale} />
                 </div>
               </div>
@@ -510,28 +472,23 @@ export function Landing() {
           <h2 id="inside-h" className={s.h2Sticky} data-reveal>
             {c.inside.heading}
           </h2>
-          <div className={s.modules}>
+          <div className={s.features}>
             {c.inside.items.map((it) => (
-              <article key={it.title} className={s.module}>
-                <div className={s.panel} data-reveal style={delay(0)}>
-                  <Image
-                    src={it.image}
-                    alt={it.alt}
-                    width={923}
-                    height={Math.round(923 / it.ratio)}
-                    sizes="(max-width: 1100px) 92vw, 46vw"
-                    className={s.panelImg}
-                  />
-                </div>
-                <div className={s.moduleText}>
-                  <h3 className={s.h3} data-reveal style={delay(1)}>
+              <article key={it.key} className={s.feature}>
+                <div className={s.featureText}>
+                  <h3 className={s.h3} data-reveal>
                     {it.title}
                   </h3>
                   {it.body.map((b, k) => (
-                    <p key={k} className={s.moduleBody} data-reveal style={delay(2 + k)}>
+                    <p key={k} className={s.moduleBody} data-reveal style={delay(1 + k)}>
                       {b}
                     </p>
                   ))}
+                </div>
+                <div className={s.featureUi} data-reveal style={delay(2)}>
+                  {it.key === 'expense' && <ExpenseSplit c={c.expense} name={name} />}
+                  {it.key === 'graph' && <ProfitGraph c={c.graph} />}
+                  {it.key === 'odds' && <OddsLab c={c.odds} />}
                 </div>
               </article>
             ))}

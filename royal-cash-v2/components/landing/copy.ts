@@ -24,7 +24,7 @@ export type LandingCopy = {
   live: {
     title: string
     subtitle: string
-    invested: string
+    invested: (amount: string) => string
     cashOut: string
     less: string
     more: string
@@ -59,13 +59,54 @@ export type LandingCopy = {
   how: {
     heading: string
     steps: { title: string; body: string }[]
-    setup: { title: string; buyIn: string; players: string; open: string }
-    table: { pot: string; active: (n: number) => string }
+    setup: {
+      title: string
+      buyIn: string
+      players: string
+      open: string
+      opened: (n: number, buyIn: string) => string
+      needTwo: string
+      continue: string
+      edit: string
+      less: string
+      more: string
+    }
     chat: { header: string; time: string; closing: string }
   }
   inside: {
     heading: string
-    items: { title: string; body: string[]; image: string; alt: string; ratio: number }[]
+    items: { key: 'expense' | 'graph' | 'odds'; title: string; body: string[] }[]
+  }
+  expense: {
+    label: string
+    what: string
+    paid: string
+    shared: string
+    each: (amount: string) => string
+    owes: string
+    pickSomeone: string
+    nets: string
+    items: { id: string; emoji: string; name: string; amount: number }[]
+  }
+  graph: {
+    label: string
+    ranges: string[]
+    net: string
+    winRate: string
+    best: string
+    games: (n: number) => string
+  }
+  odds: {
+    label: string
+    you: string
+    them: string
+    board: string
+    win: string
+    tie: string
+    lose: string
+    deal: string[]
+    reset: string
+    matchups: string
   }
   faq: { heading: string; items: { q: string; a: string }[] }
   cta: { heading: string; body: string; action: string; paintingAlt: string }
@@ -112,7 +153,7 @@ const he: LandingCopy = {
   live: {
     title: 'סגירת שולחן',
     subtitle: 'שישי אצל דביר',
-    invested: 'נכנס',
+    invested: (a) => `נכנס ב-${a}`,
     cashOut: 'יצא עם',
     less: 'פחות 10',
     more: 'עוד 10',
@@ -128,69 +169,95 @@ const he: LandingCopy = {
     summaryClose: 'נתראה בערב הבא !',
   },
   how: {
-    heading: 'ערב אחד, שלושה רגעים',
+    heading: 'מהפתיחה ועד הסגירה',
     steps: [
       {
         title: 'פותחים שולחן ומושיבים את החבורה.',
         body: 'בוחרים מי משחק וכמה עולה כניסה. מי שלא בחבורה מקבל קישור צפייה.',
       },
       {
-        title: 'כל כניסה היא לחיצה אחת.',
-        body: 'הקופה מתעדכנת מיד, אצל כל מי שפתוח על השולחן.',
-      },
-      {
         title: 'בסוף הערב כולם יודעים מי משלם למי.',
         body: 'מזינים עם כמה כל אחד יצא, והסיכום יוצא לוואטסאפ של החבורה.',
       },
     ],
-    setup: { title: 'שולחן חדש', buyIn: 'כניסה', players: 'מי משחק?', open: 'פתיחת שולחן' },
-    table: { pot: 'קופה כוללת', active: (n) => `שחקנים פעילים: ${n}` },
+    setup: {
+      title: 'שולחן חדש',
+      buyIn: 'כניסה',
+      players: 'מי משחק?',
+      open: 'פתיחת שולחן',
+      opened: (n, b) => `השולחן פתוח: ${n} שחקנים, ${b} לכניסה`,
+      needTwo: 'בחרו לפחות שני שחקנים',
+      continue: 'להמשיך באפליקציה',
+      edit: 'לשנות',
+      less: 'להוריד את הכניסה',
+      more: 'להעלות את הכניסה',
+    },
     chat: { header: 'פוקר של שישי', time: '01:24', closing: 'נתראה בערב הבא !' },
   },
   inside: {
     heading: 'מה עוד יש בפנים',
     items: [
       {
+        key: 'expense',
         title: 'גם הפיצה נכנסת לחשבון',
         body: [
-          'מי שילם, על מה, ומי השתתף. אפשר לחלק שווה או לפי סכומים.',
+          'מי שילם, על מה, ומי השתתף. האפליקציה מחלקת לבד.',
           'ההוצאה מתקזזת עם הכסף של הערב, כך שבסוף יש העברה אחת לכל אחד ולא שתיים.',
         ],
-        image: '/landing/expense.webp',
-        alt: 'מסך הוספת הוצאה: פיצה ב-180 ש"ח, מחולקת שווה בין שמונה שחקנים',
-        ratio: 923 / 1420,
       },
       {
-        title: 'מתעדכן אצל כולם בזמן אמת',
-        body: [
-          'כל מי שפתוח על השולחן רואה כניסה ברגע שהיא נרשמת, בלי לרענן.',
-          'רק מי שאחראי על הכספים יכול לערוך. כל השאר רואים.',
-        ],
-        image: '/landing/table.webp',
-        alt: 'שולחן פוקר באפליקציה: שמונה שחקנים, כניסות לכל אחד וקופה של 1,850 ש"ח',
-        ratio: 923 / 1540,
-      },
-      {
+        key: 'graph',
         title: 'הגרף שלך, מכל החבורות',
         body: [
           'רווח והפסד לאורך זמן, אחוז ניצחון ושיא אישי.',
-          'כל משחק שלך נשמר בהיסטוריה, גם כשאתה משחק בכמה חבורות.',
+          'כל משחק נשמר בהיסטוריה, גם כשמשחקים בכמה חבורות.',
         ],
-        image: '/landing/graph.webp',
-        alt: 'גרף רווח עולה לאורך שלושה חודשים, עם רווח כולל של 2,939 ש"ח',
-        ratio: 923 / 700,
       },
       {
+        key: 'odds',
         title: 'מחשבון סיכויים מובנה',
         body: [
           "Hold'em ואומהה, עד ארבעה יריבים, עם קלפי הלוח שכבר נפתחו.",
-          'ולצידו טבלאות פריפלופ לפי פוזיציה.',
+          'בחרו יד ופתחו את הלוח קלף אחרי קלף.',
         ],
-        image: '/landing/odds.webp',
-        alt: 'מחשבון סיכויים: אס ומלך מול לוח של עשר, אס ותשע, עם 22% ניצחון',
-        ratio: 923 / 1240,
       },
     ],
+  },
+  expense: {
+    label: 'הוספת הוצאה',
+    what: 'מה הוזמן?',
+    paid: 'מי שילם?',
+    shared: 'מי השתתף?',
+    each: (a) => `${a} לכל אחד`,
+    owes: 'מחזיר ל',
+    pickSomeone: 'בחרו מי השתתף',
+    nets: 'מתקזז אוטומטית עם הכסף של הערב',
+    items: [
+      { id: 'pizza', emoji: '🍕', name: 'פיצה', amount: 180 }, // taste-skill-ignore: emoji the owner asked for
+      { id: 'beer', emoji: '🍺', name: 'בירות', amount: 96 }, // taste-skill-ignore: emoji the owner asked for
+      { id: 'sushi', emoji: '🍣', name: 'סושי', amount: 240 }, // taste-skill-ignore: emoji the owner asked for
+      { id: 'taxi', emoji: '🚕', name: 'מונית', amount: 60 }, // taste-skill-ignore: emoji the owner asked for
+    ],
+  },
+  graph: {
+    label: 'גרף רווח והפסד',
+    ranges: ['30 יום', '3 חודשים', 'שנה', 'הכל'],
+    net: 'רווח נטו',
+    winRate: 'אחוז ניצחון',
+    best: 'שיא בערב',
+    games: (n) => `${n} משחקים`,
+  },
+  odds: {
+    label: 'מחשבון סיכויים',
+    you: 'היד שלך',
+    them: 'היריב',
+    board: 'הלוח',
+    win: 'ניצחון',
+    tie: 'תיקו',
+    lose: 'הפסד',
+    deal: ['לפתוח פלופ', 'לפתוח טרן', 'לפתוח ריבר'],
+    reset: 'יד חדשה',
+    matchups: 'בחרו יד',
   },
   faq: {
     heading: 'שאלות נפוצות',
@@ -270,7 +337,7 @@ const en: LandingCopy = {
   live: {
     title: 'Closing the table',
     subtitle: "Friday at Dvir's",
-    invested: 'In',
+    invested: (a) => `In for ${a}`,
     cashOut: 'Left with',
     less: '10 less',
     more: '10 more',
@@ -286,69 +353,95 @@ const en: LandingCopy = {
     summaryClose: 'See you next time!',
   },
   how: {
-    heading: 'One night, three moments',
+    heading: 'From open to close',
     steps: [
       {
         title: 'Open a table and seat the group.',
         body: 'Pick who plays and what a buy-in costs. Anyone outside the group gets a view-only link.',
       },
       {
-        title: 'Every buy-in is one tap.',
-        body: 'The pot updates at once, for everyone who has the table open.',
-      },
-      {
         title: 'At the end, everyone knows who pays whom.',
         body: "Enter what each player left with, and the summary goes to the group's WhatsApp.",
       },
     ],
-    setup: { title: 'New table', buyIn: 'Buy-in', players: 'Who plays?', open: 'Open table' },
-    table: { pot: 'Total pot', active: (n) => `Active players: ${n}` },
+    setup: {
+      title: 'New table',
+      buyIn: 'Buy-in',
+      players: 'Who plays?',
+      open: 'Open table',
+      opened: (n, b) => `Table open: ${n} players, ${b} a buy-in`,
+      needTwo: 'Pick at least two players',
+      continue: 'Continue in the app',
+      edit: 'Change',
+      less: 'Lower the buy-in',
+      more: 'Raise the buy-in',
+    },
     chat: { header: 'Friday poker', time: '01:24', closing: 'See you next time!' },
   },
   inside: {
-    heading: "What else is inside",
+    heading: 'What else is inside',
     items: [
       {
-        title: 'The pizza counts too',
+        key: 'expense',
+        title: 'The pizza goes on the bill too',
         body: [
-          'Who paid, for what, and who had some. Split it evenly or by amount.',
-          "The expense is netted against the night's money, so each player makes one transfer, not two.",
+          'Who paid, for what, and who shared it. The app splits it for you.',
+          'The expense nets against the night\'s money, so in the end each person makes one transfer, not two.',
         ],
-        image: '/landing/expense.webp',
-        alt: 'The add-expense screen: a 180 shekel pizza split evenly between eight players',
-        ratio: 923 / 1420,
       },
       {
-        title: 'Live for everyone at the table',
+        key: 'graph',
+        title: 'Your graph, across every group',
         body: [
-          'Everyone with the table open sees a buy-in the moment it is recorded, no refresh.',
-          'Only the player in charge of the money can edit. Everyone else watches.',
+          'Profit and loss over time, win rate and your best night.',
+          'Every game is kept in your history, even when you play in several groups.',
         ],
-        image: '/landing/table.webp',
-        alt: 'A poker table in the app: eight players, their buy-ins and a 1,850 shekel pot',
-        ratio: 923 / 1540,
       },
       {
-        title: 'Your chart, across every group',
-        body: [
-          'Profit and loss over time, win rate and personal best.',
-          'Every game you play is kept, even when you play in several groups.',
-        ],
-        image: '/landing/graph.webp',
-        alt: 'A profit chart rising over three months, 2,939 shekels up in total',
-        ratio: 923 / 700,
-      },
-      {
+        key: 'odds',
         title: 'A built-in odds calculator',
         body: [
           "Hold'em and Omaha, up to four opponents, with the board cards already out.",
-          'Next to it, preflop charts by position.',
+          'Pick a hand and open the board one card at a time.',
         ],
-        image: '/landing/odds.webp',
-        alt: 'The odds calculator: ace-king against a board of ten, ace, nine, at 22% to win',
-        ratio: 923 / 1240,
       },
     ],
+  },
+  expense: {
+    label: 'Add an expense',
+    what: 'What was ordered?',
+    paid: 'Who paid?',
+    shared: 'Who shared it?',
+    each: (a) => `${a} each`,
+    owes: 'owes',
+    pickSomeone: 'Pick who shared it',
+    nets: "Nets against the night's money automatically",
+    items: [
+      { id: 'pizza', emoji: '🍕', name: 'Pizza', amount: 180 }, // taste-skill-ignore: emoji the owner asked for
+      { id: 'beer', emoji: '🍺', name: 'Beers', amount: 96 }, // taste-skill-ignore: emoji the owner asked for
+      { id: 'sushi', emoji: '🍣', name: 'Sushi', amount: 240 }, // taste-skill-ignore: emoji the owner asked for
+      { id: 'taxi', emoji: '🚕', name: 'Taxi', amount: 60 }, // taste-skill-ignore: emoji the owner asked for
+    ],
+  },
+  graph: {
+    label: 'Profit and loss graph',
+    ranges: ['30 days', '3 months', 'Year', 'All'],
+    net: 'Net',
+    winRate: 'Win rate',
+    best: 'Best night',
+    games: (n) => `${n} games`,
+  },
+  odds: {
+    label: 'Odds calculator',
+    you: 'Your hand',
+    them: 'Opponent',
+    board: 'Board',
+    win: 'Win',
+    tie: 'Tie',
+    lose: 'Lose',
+    deal: ['Deal the flop', 'Deal the turn', 'Deal the river'],
+    reset: 'New hand',
+    matchups: 'Pick a hand',
   },
   faq: {
     heading: 'Questions',
