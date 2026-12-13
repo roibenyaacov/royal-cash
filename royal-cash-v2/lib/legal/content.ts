@@ -28,7 +28,7 @@ export type LegalDocument = {
 }
 
 /** Shown as "last updated". Bump it whenever the text below changes. */
-export const LEGAL_LAST_UPDATED = '2026-12-11'
+export const LEGAL_LAST_UPDATED = '2026-12-13'
 
 export const privacyHe: LegalDocument = {
   title: 'מדיניות פרטיות',
@@ -39,7 +39,7 @@ export const privacyHe: LegalDocument = {
     {
       heading: 'מה נאסף',
       body: [
-        'פרטי החשבון שלך: כתובת האימייל, השם ותמונת הפרופיל שמגיעים מחשבון Google שאיתו נכנסת.',
+        'פרטי החשבון שלך: כתובת האימייל, השם ותמונת הפרופיל שמגיעים מחשבון Google או Apple שאיתו נכנסת. בכניסה עם Apple אפשר לבחור להסתיר את האימייל, ואז נשמרת כתובת העברה של Apple.',
         'מה שאתה מזין בעצמך: שם תצוגה, מספר טלפון (אופציונלי, כדי שחברי החבורה יוכלו להעביר לך כסף) ותמונת פרופיל אם העלית כזו.',
         'נתוני המשחק: כניסות, יציאות, הוצאות, תוצאות וחלוקות בערבים שבהם השתתפת, יחד עם מי רשם כל פעולה ומתי.',
       ],
@@ -102,7 +102,7 @@ export const privacyEn: LegalDocument = {
     {
       heading: 'What is collected',
       body: [
-        'Your account details: the email address, name and profile picture that come from the Google account you signed in with.',
+        'Your account details: the email address, name and profile picture that come from the Google or Apple account you signed in with. With Apple you can choose to hide your email, in which case we keep the relay address Apple gives us.',
         'What you enter yourself: a display name, an optional phone number (so people in your group can pay you back) and a profile photo if you upload one.',
         'Game data: buy-ins, cash-outs, expenses, results and settlements for the evenings you took part in, along with who recorded each action and when.',
       ],
