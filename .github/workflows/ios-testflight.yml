@@ -133,6 +133,14 @@ jobs:
           # iOS 15 is the minimum App Store Connect accepts from April 2027
           # (ITMS-90068). Capacitor's template still says 14.
           perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = [^;]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' "$PBX"
+          # iPhone only: the app is laid out for phones, and an iPad build
+          # would need iPad screenshots and an iPad review.
+          if grep -q 'TARGETED_DEVICE_FAMILY' "$PBX"; then
+            perl -pi -e 's/TARGETED_DEVICE_FAMILY = [^;]+;/TARGETED_DEVICE_FAMILY = 1;/g' "$PBX"
+          else
+            perl -0pi -e 's/(PRODUCT_BUNDLE_IDENTIFIER = app\.royalcash;)/$1\n\t\t\t\tTARGETED_DEVICE_FAMILY = 1;/g' "$PBX"
+          fi
+          grep -n 'TARGETED_DEVICE_FAMILY' "$PBX"
           perl -pi -e "s/platform :ios, '[^']+'/platform :ios, '15.0'/" ios/App/Podfile
           (cd ios/App && pod install)
           grep -n 'CODE_SIGN_ENTITLEMENTS\|MARKETING_VERSION\|CURRENT_PROJECT_VERSION\|IPHONEOS_DEPLOYMENT_TARGET' "$PBX"
