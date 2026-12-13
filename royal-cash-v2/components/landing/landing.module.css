@@ -433,6 +433,285 @@
   margin: 0;
 }
 /* ---------------------------------------------------------------- */
+/* The table in the hero (the app's own look, inside data-ui)          */
+/* ---------------------------------------------------------------- */
+.table {
+  position: relative;
+  width: min(100%, 420px);
+  margin-inline: auto;
+  aspect-ratio: 2 / 3;
+}
+.rim {
+  position: absolute;
+  inset: 7% 15%;
+  border-radius: 999px;
+  background: #3d3d45;
+  border: 6px solid var(--accent);
+  box-shadow: inset 0 0 0 5px #17140c, 0 0 0 1px #3d3420; /* taste-skill-ignore: data-ui fragment */
+}
+.tableCenter {
+  position: absolute;
+  inset: 34% 28%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.tablePotLabel {
+  margin: 0;
+  font-size: 13px;
+  color: var(--accent);
+}
+.tablePot {
+  margin: 2px 0 2px;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  animation: tick 300ms var(--ease);
+}
+.tableActive {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: #c9c9cf;
+}
+.tableBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent) !important;
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+  transition:
+    background-color 160ms ease,
+    transform 160ms var(--ease);
+}
+.tableBtn:hover {
+  background: var(--accent-hover);
+}
+.tableBtn:active {
+  transform: scale(0.96);
+}
+.seat2,
+.seatHot2 {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 84px;
+}
+.seatAvatar {
+  border-radius: 999px;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px var(--accent); /* taste-skill-ignore: data-ui fragment */
+  margin-bottom: -6px;
+  position: relative;
+  z-index: 1;
+}
+.seatPill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 6px 4px 4px;
+  border-radius: 10px;
+  background: #1b1b1f;
+  box-shadow: 0 0 0 1px #34343a; /* taste-skill-ignore: data-ui fragment */
+  line-height: 1.2;
+}
+.seatHot2 .seatPill {
+  box-shadow: 0 0 0 1px var(--accent); /* taste-skill-ignore: data-ui fragment */
+}
+.seatPillName {
+  font-size: 13px;
+  font-weight: 700;
+}
+.seatPillAmt {
+  font-size: 13px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  animation: tick 260ms var(--ease);
+}
+.seatCtl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 78px;
+  height: 26px;
+  border-radius: 8px;
+  background: #121214;
+  box-shadow: 0 0 0 1px #2c2c31; /* taste-skill-ignore: data-ui fragment */
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.seatCtl button {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 16px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: transform 120ms var(--ease);
+}
+.seatCtl button:active {
+  transform: scale(0.85);
+}
+.seatCtl button:disabled {
+  color: #4a4a4a;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- */
+/* Settle: text beside the live panel                                 */
+/* ---------------------------------------------------------------- */
+.settle {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 24px;
+  align-items: center;
+  padding: 0 var(--m);
+  margin-top: var(--gap);
+}
+.settleText {
+  grid-column: 1 / span 5;
+}
+.settleBody {
+  margin: 20px 0 0;
+  max-width: 40ch;
+  font-size: var(--t-statement);
+  line-height: 1.35;
+}
+.settlePanel {
+  grid-column: 8 / -1;
+  max-width: 440px;
+  width: 100%;
+  justify-self: end;
+}
+
+/* ---------------------------------------------------------------- */
+/* Preflop                                                            */
+/* ---------------------------------------------------------------- */
+.preflopSection {
+  padding: 0 var(--m);
+  margin-top: var(--gap);
+}
+.preflop {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 24px;
+  align-items: center;
+}
+.preflopText {
+  grid-column: 1 / span 5;
+}
+.preflopBody {
+  margin: 20px 0 28px;
+  max-width: 40ch;
+}
+.posTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.pos2,
+.posOn {
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-small);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    transform 160ms var(--ease);
+}
+.pos2:hover {
+  background: #2c2c2c;
+}
+.pos2:active,
+.posOn:active {
+  transform: scale(0.96);
+}
+.posOn {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.preflopShare {
+  margin: 0 0 10px;
+  font-size: var(--t-statement);
+  font-weight: 600;
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+.swatchRaise,
+.swatchFold {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: #22c55e;
+}
+.swatchFold {
+  background: #2a2a2a;
+  margin-inline-start: 12px;
+}
+.chart {
+  grid-column: 7 / -1;
+  display: grid;
+  grid-template-columns: repeat(13, 1fr);
+  gap: 3px;
+  width: min(100%, 560px);
+  justify-self: end;
+  padding: 14px;
+  background: var(--surface);
+  border-radius: 16px;
+}
+.cellR,
+.cellF {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  transition:
+    background-color 260ms ease,
+    color 260ms ease;
+}
+.cellR {
+  background: #22c55e;
+  color: #fff;
+}
+.cellF {
+  background: #222226;
+  color: #6b6b72;
+}
+
+/* ---------------------------------------------------------------- */
 /* How it works: pinned stage                                         */
 /* ---------------------------------------------------------------- */
 .how {
@@ -946,6 +1225,14 @@
   .module:nth-child(even) {
     margin-top: 0;
   }
+  .settle,
+  .preflop {
+    display: block;
+  }
+  .settlePanel,
+  .chart {
+    margin: 40px auto 0;
+  }
 }
 
 @media (max-width: 760px) {
@@ -993,6 +1280,18 @@
   }
   .inside {
     display: block;
+  }
+  .chart {
+    padding: 8px;
+    gap: 2px;
+  }
+  .cellR,
+  .cellF {
+    font-size: 8px;
+    border-radius: 3px;
+  }
+  .settleBody {
+    font-size: var(--t-body);
   }
   .h2Sticky {
     margin-bottom: 40px;

@@ -39,6 +39,23 @@ export type LandingCopy = {
     summaryLine: (from: string, to: string, amount: number) => string
     summaryClose: string
   }
+  table: {
+    label: string
+    pot: string
+    active: (n: number) => string
+    open: string
+    add: (name: string) => string
+    remove: (name: string) => string
+  }
+  settle: { heading: string; body: string }
+  preflop: {
+    heading: string
+    body: string
+    raise: string
+    fold: string
+    share: (pct: number) => string
+    positions: string
+  }
   how: {
     heading: string
     steps: { title: string; body: string }[]
@@ -71,6 +88,26 @@ const he: LandingCopy = {
     action: 'פותחים שולחן',
     appStore: 'להורדה ב-App Store',
     appStoreSoon: 'בקרוב ב-App Store',
+  },
+  table: {
+    label: 'שולחן פוקר באפליקציה',
+    pot: 'קופה כוללת',
+    active: (n) => `שחקנים פעילים: ${n}`,
+    open: 'פתח שולחן',
+    add: (n) => `כניסה ל${n}`,
+    remove: (n) => `ביטול כניסה של ${n}`,
+  },
+  settle: {
+    heading: 'בסוף הערב, מי משלם למי',
+    body: 'מזינים עם כמה כל אחד יצא, והחשבון נסגר במינימום העברות. נסו בעצמכם: שנו סכום וראו איך הקיזוזים מתעדכנים.',
+  },
+  preflop: {
+    heading: 'טבלאות פריפלופ',
+    body: 'עם אילו ידיים פותחים בהעלאה, לפי המקום שלך בשולחן של שמונה שחקנים. בחרו פוזיציה.',
+    raise: 'העלאה',
+    fold: 'ויתור',
+    share: (p) => `פותחים ב-${p}% מהידיים`,
+    positions: 'פוזיציה',
   },
   live: {
     title: 'סגירת שולחן',
@@ -209,6 +246,26 @@ const en: LandingCopy = {
     action: 'Open a table',
     appStore: 'Download on the App Store',
     appStoreSoon: 'Coming to the App Store',
+  },
+  table: {
+    label: 'A poker table in the app',
+    pot: 'Total pot',
+    active: (n) => `Active players: ${n}`,
+    open: 'Open a table',
+    add: (n) => `Buy-in for ${n}`,
+    remove: (n) => `Undo a buy-in for ${n}`,
+  },
+  settle: {
+    heading: 'At the end, who pays whom',
+    body: 'Enter what each player left with, and the night closes in the fewest transfers. Try it: change an amount and watch the transfers update.',
+  },
+  preflop: {
+    heading: 'Preflop charts',
+    body: 'Which hands to open with a raise, by your seat at an eight-handed table. Pick a position.',
+    raise: 'Raise',
+    fold: 'Fold',
+    share: (p) => `Opens ${p}% of hands`,
+    positions: 'Position',
   },
   live: {
     title: 'Closing the table',

@@ -126,13 +126,9 @@ export default function CreateGamePage({
           <p className="text-xs text-text-muted mt-1.5">{t.game.buyInFromGroupHint}</p>
         </div>
 
-        <p className="text-sm text-text-secondary bg-surface-elevated rounded-lg px-3 py-2.5">
-          {t.game.emptyTableHint}
-        </p>
-
         {error && <p className="text-sm text-negative text-center">{error}</p>}
 
-        <div className="mt-auto pt-4">
+        <div className="pt-2">
           <Button
             fullWidth
             size="lg"

@@ -168,10 +168,10 @@ export default function GroupDetailClient({
           <button
             type="button"
             onClick={() => { setShowInvite(true); if (!inviteUrl) handleGenerateInvite() }}
-            className="flex flex-row items-center justify-center gap-2 py-3 px-2 rounded-[10px] border border-border bg-surface text-[14px] font-medium text-accent active:bg-surface-elevated transition-colors min-h-[48px] whitespace-nowrap"
+            className="flex flex-row items-center justify-center gap-2 py-3 px-2 rounded-[10px] border border-border bg-surface text-[14px] font-medium text-text-primary active:bg-surface-elevated transition-colors min-h-[48px] whitespace-nowrap"
           >
             <LinkIcon />
-            <span className="truncate">{t.invites.inviteNav}</span>
+            <span className="truncate">{t.invites.inviteToGroup}</span>
           </button>
           {players.length >= 2 && (
             <button
@@ -422,7 +422,7 @@ function LinkIcon() {
       stroke="currentColor"
       strokeWidth="1.75"
       strokeLinecap="round"
-      className="w-[18px] h-[18px] shrink-0"
+      className="w-[18px] h-[18px] shrink-0 text-accent"
       aria-hidden
     >
       <path d="M6.5 9.5 9.5 6.5" />

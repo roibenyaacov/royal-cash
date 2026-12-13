@@ -7,6 +7,14 @@ import { calcSettlements, type SettlementTransfer } from '@/lib/calculations/set
 import { useLocale } from '@/lib/i18n/locale-context'
 import { contactMailtoUrl } from '@/lib/contact'
 import {
+  POSITIONS,
+  POSITION_LABELS,
+  PREFLOP_CHARTS,
+  countRaisePercent,
+  getHandKey,
+  type Position,
+} from '@/lib/poker/preflop-data'
+import {
   APP_STORE_LIVE,
   APP_STORE_URL,
   BOARD,
@@ -174,6 +182,122 @@ function LiveSettle({ c, name }: { c: LandingCopy['live']; name: (id: string) =>
 }
 
 /* ------------------------------------------------------------------ */
+/* The table, as the app draws it: eight seats on a gold rim.            */
+/* ------------------------------------------------------------------ */
+const SEATS: [number, number][] = [
+  [50, 8],
+  [85, 30],
+  [85, 52],
+  [85, 74],
+  [50, 93],
+  [15, 74],
+  [15, 52],
+  [15, 30],
+]
+
+function PokerTable({ c, name }: { c: LandingCopy['table']; name: (id: string) => string }) {
+  const [buyIns, setBuyIns] = useState(() => BOARD.map((r) => r.buyIns))
+  const [hot, setHot] = useState<number | null>(null)
+  const pot = buyIns.reduce((a, n) => a + n, 0) * BUY_IN
+  const active = buyIns.filter((n) => n > 0).length
+
+  function step(i: number, by: number) {
+    setBuyIns((prev) => prev.map((n, k) => (k === i ? Math.max(0, n + by) : n)))
+    setHot(i)
+  }
+
+  return (
+    <div data-ui className={s.table} aria-label={c.label}>
+      <div className={s.rim} aria-hidden />
+      <div className={s.tableCenter}>
+        <p className={s.tablePotLabel}>{c.pot}</p>
+        <p className={s.tablePot} key={pot}>
+          {money(pot)}
+        </p>
+        <p className={s.tableActive}>{c.active(active)}</p>
+        <Link href="/login" className={s.tableBtn}>
+          {c.open}
+        </Link>
+      </div>
+      {BOARD.map((r, i) => (
+        <div
+          key={r.id}
+          className={hot === i ? s.seatHot2 : s.seat2}
+          style={{ left: `${SEATS[i][0]}%`, top: `${SEATS[i][1]}%` }}
+        >
+          <Image src={PLAYER.get(r.id)!.sheep} alt="" width={40} height={40} className={s.seatAvatar} />
+          <div className={s.seatPill}>
+            <span className={s.seatPillName}>{name(r.id)}</span>
+            <span className={s.seatPillAmt} key={buyIns[i]}>
+              {money(buyIns[i] * BUY_IN)}
+            </span>
+          </div>
+          <div className={s.seatCtl}>
+            <button type="button" aria-label={c.add(name(r.id))} onClick={() => step(i, 1)}>
+              +
+            </button>
+            <span>{buyIns[i]}</span>
+            <button type="button" aria-label={c.remove(name(r.id))} onClick={() => step(i, -1)} disabled={buyIns[i] === 0}>
+              −
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Preflop charts, from the app's own ranges.                           */
+/* ------------------------------------------------------------------ */
+function Preflop({ c }: { c: LandingCopy['preflop'] }) {
+  const [pos, setPos] = useState<Position>('CO')
+  const grid = PREFLOP_CHARTS[pos]
+
+  return (
+    <div className={s.preflop}>
+      <div className={s.preflopText}>
+        <h2 id="preflop-h" className={s.h2} data-reveal>
+          {c.heading}
+        </h2>
+        <p className={s.preflopBody} data-reveal style={delay(1)}>
+          {c.body}
+        </p>
+        <div className={s.posTabs} role="group" aria-label={c.positions} data-reveal style={delay(2)}>
+          {POSITIONS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={p === pos}
+              className={p === pos ? s.posOn : s.pos2}
+              onClick={() => setPos(p)}
+            >
+              {POSITION_LABELS[p]}
+            </button>
+          ))}
+        </div>
+        <p className={s.preflopShare} data-reveal style={delay(3)}>
+          {c.share(countRaisePercent(grid))}
+        </p>
+        <p className={s.legend} data-reveal style={delay(4)}>
+          <span className={s.swatchRaise} aria-hidden /> {c.raise}
+          <span className={s.swatchFold} aria-hidden /> {c.fold}
+        </p>
+      </div>
+      <div data-ui className={s.chart} dir="ltr" role="img" aria-label={`${c.heading}: ${POSITION_LABELS[pos]}, ${c.share(countRaisePercent(grid))}`}>
+        {grid.map((row, i) =>
+          row.map((a, j) => (
+            <span key={`${i}-${j}`} className={a === 'R' ? s.cellR : s.cellF}>
+              {getHandKey(i, j)}
+            </span>
+          )),
+        )}
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
 /* How it works: the stage holds still while three statements pass.    */
 /* ------------------------------------------------------------------ */
 function HowStage({
@@ -322,14 +446,11 @@ export function Landing() {
             <span className={s.second}>{c.hero.second}</span>
           </h1>
           <div className={s.heroFrame}>
-            <LiveSettle c={c.live} name={name} />
+            <PokerTable c={c.table} name={name} />
           </div>
           <div className={s.heroFoot}>
             <p className={s.support}>{c.hero.support}</p>
             <div className={s.actions}>
-              <Link href="/login" className={s.btn}>
-                {c.hero.action}
-              </Link>
               {APP_STORE_LIVE ? (
                 <a href={APP_STORE_URL} className={s.textLink}>
                   {c.hero.appStore}
@@ -338,6 +459,21 @@ export function Landing() {
                 <span className={s.soon}>{c.hero.appStoreSoon}</span>
               )}
             </div>
+          </div>
+        </section>
+
+        {/* Settle ----------------------------------------------------- */}
+        <section className={s.settle} aria-labelledby="settle-h">
+          <div className={s.settleText}>
+            <h2 id="settle-h" className={s.h2} data-reveal>
+              {c.settle.heading}
+            </h2>
+            <p className={s.settleBody} data-reveal style={delay(1)}>
+              {c.settle.body}
+            </p>
+          </div>
+          <div className={s.settlePanel} data-reveal style={delay(2)}>
+            <LiveSettle c={c.live} name={name} />
           </div>
         </section>
 
@@ -400,6 +536,11 @@ export function Landing() {
               </article>
             ))}
           </div>
+        </section>
+
+        {/* Preflop ---------------------------------------------------- */}
+        <section className={s.preflopSection} aria-labelledby="preflop-h">
+          <Preflop c={c.preflop} />
         </section>
 
         {/* FAQ -------------------------------------------------------- */}
