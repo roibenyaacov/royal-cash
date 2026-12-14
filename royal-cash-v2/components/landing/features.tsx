@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+import { OpenLink } from './open-link'
 import { evaluate7, RANKS, SUITS, makeCard, cardRank, cardSuit } from '@/lib/poker/evaluator'
 import { PLAYERS, type LandingCopy } from './copy'
 import s from './landing.module.css'
@@ -44,9 +44,7 @@ export function NewTable({ c, name }: { c: LandingCopy['how']['setup']; name: (i
             <Avatar key={id} id={id} size={36} />
           ))}
         </div>
-        <Link href="/login" className={s.sheetBtn}>
-          {c.continue}
-        </Link>
+        <OpenLink className={s.sheetBtn}>{c.continue}</OpenLink>
         <button type="button" className={s.ghostBtn} onClick={() => setOpen(false)}>
           {c.edit}
         </button>

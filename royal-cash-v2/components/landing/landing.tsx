@@ -24,6 +24,7 @@ import {
   type LandingCopy,
 } from './copy'
 import { ExpenseSplit, NewTable, OddsLab, ProfitGraph } from './features'
+import { OpenLink } from './open-link'
 import s from './landing.module.css'
 
 const BUY_IN = 50
@@ -231,9 +232,7 @@ function PokerTable({ c, name }: { c: LandingCopy['table']; name: (id: string) =
           {money(pot)}
         </p>
         <p className={s.tableActive}>{c.active(active)}</p>
-        <Link href="/login" className={s.tableBtn}>
-          {c.open}
-        </Link>
+        <OpenLink className={s.tableBtn}>{c.open}</OpenLink>
       </div>
       {BOARD.map((r, i) => (
         <div
@@ -556,9 +555,7 @@ export function Landing() {
               {c.cta.body}
             </p>
             <div className={s.ctaActions} data-reveal style={delay(2)}>
-              <Link href="/login" className={s.btnDark}>
-                {c.cta.action}
-              </Link>
+              <OpenLink className={s.btnDark}>{c.cta.action}</OpenLink>
               {APP_STORE_LIVE && <AppStoreBadge locale={locale} label={c.hero.appStore} />}
             </div>
           </div>
