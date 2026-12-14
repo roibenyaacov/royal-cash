@@ -8,8 +8,8 @@
 import type { Locale } from '@/lib/i18n/types'
 
 /** Flip to true once the app is live on the App Store. */
-export const APP_STORE_LIVE = false
-export const APP_STORE_URL = 'https://apps.apple.com/app/id6846509921'
+export const APP_STORE_LIVE = true
+export const APP_STORE_URL = 'https://apps.apple.com/app/royal-cash/id6846509921'
 
 export type LandingCopy = {
   nav: { how: string; inside: string; faq: string; signIn: string; language: string }
@@ -79,7 +79,6 @@ export type LandingCopy = {
   }
   expense: {
     label: string
-    what: string
     paid: string
     shared: string
     each: (amount: string) => string
@@ -109,13 +108,12 @@ export type LandingCopy = {
     matchups: string
   }
   faq: { heading: string; items: { q: string; a: string }[] }
-  cta: { heading: string; body: string; action: string; paintingAlt: string }
+  cta: { heading: string; body: string; action: string }
   footer: {
     what: string
     privacy: string
     terms: string
     contact: string
-    credit: string
   }
 }
 
@@ -225,7 +223,6 @@ const he: LandingCopy = {
   },
   expense: {
     label: 'הוספת הוצאה',
-    what: 'מה הוזמן?',
     paid: 'מי שילם?',
     shared: 'מי השתתף?',
     each: (a) => `${a} לכל אחד`,
@@ -234,9 +231,6 @@ const he: LandingCopy = {
     nets: 'מתקזז אוטומטית עם הכסף של הערב',
     items: [
       { id: 'pizza', emoji: '🍕', name: 'פיצה', amount: 180 }, // taste-skill-ignore: emoji the owner asked for
-      { id: 'beer', emoji: '🍺', name: 'בירות', amount: 96 }, // taste-skill-ignore: emoji the owner asked for
-      { id: 'sushi', emoji: '🍣', name: 'סושי', amount: 240 }, // taste-skill-ignore: emoji the owner asked for
-      { id: 'taxi', emoji: '🚕', name: 'מונית', amount: 60 }, // taste-skill-ignore: emoji the owner asked for
     ],
   },
   graph: {
@@ -292,14 +286,12 @@ const he: LandingCopy = {
     heading: 'הערב הבא כבר מסודר',
     body: 'פותחים חבורה, שולחים לכולם קישור, ומשחקים. את החשבון עושה Royal Cash.',
     action: 'פותחים שולחן',
-    paintingAlt: 'ציור שמן: חבורת גברים מתכנסת סביב שולחן משחק קלפים',
   },
   footer: {
     what: 'ניהול קופה לערבי פוקר',
     privacy: 'מדיניות פרטיות',
     terms: 'תנאי שימוש',
     contact: 'צור קשר',
-    credit: 'הציור: Augustin Théodule Ribot, ‏Card Players, ‏National Gallery of Art ‏(CC0)',
   },
 }
 
@@ -409,7 +401,6 @@ const en: LandingCopy = {
   },
   expense: {
     label: 'Add an expense',
-    what: 'What was ordered?',
     paid: 'Who paid?',
     shared: 'Who shared it?',
     each: (a) => `${a} each`,
@@ -418,9 +409,6 @@ const en: LandingCopy = {
     nets: "Nets against the night's money automatically",
     items: [
       { id: 'pizza', emoji: '🍕', name: 'Pizza', amount: 180 }, // taste-skill-ignore: emoji the owner asked for
-      { id: 'beer', emoji: '🍺', name: 'Beers', amount: 96 }, // taste-skill-ignore: emoji the owner asked for
-      { id: 'sushi', emoji: '🍣', name: 'Sushi', amount: 240 }, // taste-skill-ignore: emoji the owner asked for
-      { id: 'taxi', emoji: '🚕', name: 'Taxi', amount: 60 }, // taste-skill-ignore: emoji the owner asked for
     ],
   },
   graph: {
@@ -470,14 +458,12 @@ const en: LandingCopy = {
     heading: 'Next game night, sorted',
     body: 'Start a group, send everyone a link, and play. Royal Cash does the math.',
     action: 'Open a table',
-    paintingAlt: 'Oil painting: a group of men gathered around a table, playing cards',
   },
   footer: {
     what: 'Money for home poker nights',
     privacy: 'Privacy',
     terms: 'Terms',
     contact: 'Contact',
-    credit: 'Painting: Augustin Théodule Ribot, Card Players, National Gallery of Art (CC0)',
   },
 }
 

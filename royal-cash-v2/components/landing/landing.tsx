@@ -66,6 +66,21 @@ function useReveal(root: React.RefObject<HTMLElement | null>) {
   }, [root])
 }
 
+/** Apple's own badge, embedded from Apple's marketing tools as its guidelines ask. */
+function AppStoreBadge({ locale, label }: { locale: 'he' | 'en'; label: string }) {
+  return (
+    <a href={APP_STORE_URL} className={s.badge} aria-label={label} target="_blank" rel="noopener noreferrer">
+      {/* eslint-disable-next-line @next/next/no-img-element -- served by Apple, not ours to optimise */}
+      <img
+        src={`https://toolbox.marketingtools.apple.com/api/badges/download-on-the-app-store/black/${locale === 'he' ? 'he-il' : 'en-us'}?size=250x83`}
+        alt=""
+        width={150}
+        height={50}
+      />
+    </a>
+  )
+}
+
 function WhatsAppIcon() {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="currentColor">
@@ -414,9 +429,7 @@ export function Landing() {
             <p className={s.support}>{c.hero.support}</p>
             <div className={s.actions}>
               {APP_STORE_LIVE ? (
-                <a href={APP_STORE_URL} className={s.textLink}>
-                  {c.hero.appStore}
-                </a>
+                <AppStoreBadge locale={locale} label={c.hero.appStore} />
               ) : (
                 <span className={s.soon}>{c.hero.appStoreSoon}</span>
               )}
@@ -535,16 +548,6 @@ export function Landing() {
 
         {/* Call to action -------------------------------------------- */}
         <section className={s.cta} aria-labelledby="cta-h">
-          <div className={s.tileSide}>
-            <Image
-              src="/landing/card-players.webp"
-              alt={c.cta.paintingAlt}
-              width={1400}
-              height={1064}
-              sizes="40vw"
-              className={s.painting}
-            />
-          </div>
           <div className={s.tileMain}>
             <h2 id="cta-h" className={s.ctaHeading} data-reveal>
               {c.cta.heading}
@@ -552,13 +555,13 @@ export function Landing() {
             <p className={s.ctaBody} data-reveal style={delay(1)}>
               {c.cta.body}
             </p>
-            <div data-reveal style={delay(2)}>
+            <div className={s.ctaActions} data-reveal style={delay(2)}>
               <Link href="/login" className={s.btnDark}>
                 {c.cta.action}
               </Link>
+              {APP_STORE_LIVE && <AppStoreBadge locale={locale} label={c.hero.appStore} />}
             </div>
           </div>
-          <div className={s.tileFlat} aria-hidden />
         </section>
       </main>
 
@@ -570,7 +573,6 @@ export function Landing() {
           <a href={contactMailtoUrl('Royal Cash')}>{c.footer.contact}</a>
         </p>
         <p className={s.footYear}>© {new Date().getFullYear()} Royal Cash</p>
-        <p className={s.credit}>{c.footer.credit}</p>
       </footer>
     </div>
   )

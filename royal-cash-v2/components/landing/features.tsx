@@ -96,32 +96,21 @@ export function NewTable({ c, name }: { c: LandingCopy['how']['setup']; name: (i
 const EXPENSE_IDS = ['roi', 'michael', 'block', 'omri', 'baba']
 
 export function ExpenseSplit({ c, name }: { c: LandingCopy['expense']; name: (id: string) => string }) {
-  const [item, setItem] = useState(0)
   const [payer, setPayer] = useState('roi')
   const [shared, setShared] = useState<string[]>(EXPENSE_IDS)
-  const amount = c.items[item].amount
+  const pizza = c.items[0]
+  const amount = pizza.amount
   const each = shared.length ? amount / shared.length : 0
   const owing = shared.filter((id) => id !== payer)
 
   return (
     <div data-ui className={s.fPanel} aria-label={c.label}>
-      <p className={s.fLabel}>{c.what}</p>
-      <div className={s.orderRow}>
-        {c.items.map((it, i) => (
-          <button
-            key={it.id}
-            type="button"
-            aria-pressed={i === item}
-            className={i === item ? s.orderOn : s.order}
-            onClick={() => setItem(i)}
-          >
-            <span className={s.orderEmoji} aria-hidden>
-              {it.emoji}
-            </span>
-            <span>{it.name}</span>
-            <span className={s.orderAmt}>{money(it.amount)}</span>
-          </button>
-        ))}
+      <div className={s.orderOn} aria-label={`${pizza.name} ${money(pizza.amount)}`}>
+        <span className={s.orderEmoji} aria-hidden>
+          {pizza.emoji}
+        </span>
+        <span className={s.orderName}>{pizza.name}</span>
+        <span className={s.orderAmt}>{money(pizza.amount)}</span>
       </div>
 
       <p className={s.fLabel}>{c.paid}</p>
@@ -161,8 +150,8 @@ export function ExpenseSplit({ c, name }: { c: LandingCopy['expense']; name: (id
           <p className={s.fMuted}>{c.pickSomeone}</p>
         ) : (
           <>
-            <p className={s.eachLine} key={`${item}-${shared.length}`}>
-              {c.items[item].emoji} {c.each(money(each))}
+            <p className={s.eachLine} key={shared.length}>
+              {pizza.emoji} {c.each(money(each))}
             </p>
             <ul className={s.oweList}>
               {owing.map((id) => (
