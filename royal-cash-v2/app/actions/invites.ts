@@ -12,8 +12,26 @@ import {
 import { createPlayer } from '@/lib/db/players'
 import type { GameAccessLevel } from '@/lib/domain/types'
 
+/** A player in the group nobody has claimed yet: maybe the person joining. */
+export type UnclaimedPlayer = {
+  id: string
+  display_name: string
+  avatar_url: string | null
+}
+
 type JoinGroupResult =
-  | { success: true; groupId: string; alreadyMember: boolean }
+  | {
+      success: true
+      groupId: string
+      alreadyMember: boolean
+      /**
+       * Players the group already had before this person joined, with no
+       * account behind them. Somebody joining a group they have played with
+       * for months is usually one of them; picking it (link_player_to_self)
+       * moves their history to them and drops the empty player created here.
+       */
+      unclaimedPlayers: UnclaimedPlayer[]
+    }
   | { success: false; error: 'token_expired' | 'max_uses_reached' | 'unknown' }
 
 export async function joinGroupAction(token: string): Promise<JoinGroupResult> {
@@ -36,7 +54,7 @@ export async function joinGroupAction(token: string): Promise<JoinGroupResult> {
   const groupId: string = data.group_id
 
   if (data.already_member) {
-    return { success: true, groupId, alreadyMember: true }
+    return { success: true, groupId, alreadyMember: true, unclaimedPlayers: [] }
   }
 
   // Check if this user already has a linked player in the group
@@ -63,7 +81,20 @@ export async function joinGroupAction(token: string): Promise<JoinGroupResult> {
     await createPlayer(supabase, groupId, displayName, undefined, user.id)
   }
 
-  return { success: true, groupId, alreadyMember: false }
+  const { data: unclaimed } = await supabase
+    .from('players')
+    .select('id, display_name, avatar_url')
+    .eq('group_id', groupId)
+    .eq('is_active', true)
+    .is('linked_user_id', null)
+    .order('display_name')
+
+  return {
+    success: true,
+    groupId,
+    alreadyMember: false,
+    unclaimedPlayers: (unclaimed ?? []) as UnclaimedPlayer[],
+  }
 }
 
 export async function generatePlayerClaimLink(

@@ -27,3 +27,26 @@ export function deepLinkPath(openedUrl: string): string | null {
   if (url.pathname.startsWith('/auth/callback')) return null
   return `${url.pathname}${url.search}${url.hash}`
 }
+
+/** Shared links a person can be handed: a group invite, a player claim, a game view. */
+const SHARED_LINK_PREFIXES = ['/invite/', '/claim/', '/game/']
+
+/**
+ * The in-app path of the first Royal Cash invite, claim or game link found
+ * in pasted text, or null.
+ *
+ * For a person who installed the app from an invite: the App Store does not
+ * carry the link through the install, so the app opens on an empty groups
+ * screen. They paste what they were sent instead, which is usually the
+ * whole WhatsApp message ("Join group X on Royal Cash:\nhttps://...") and
+ * sometimes the bare address without https.
+ */
+export function invitePathFromText(text: string): string | null {
+  const candidates = text.match(/(?:https?:\/\/)?(?:www\.)?royalcash\.app\/[^\s<>"']+/gi) ?? []
+  for (const raw of candidates) {
+    const url = `https://${raw.replace(/^https?:\/\//i, '').replace(/[).,!?:;'"]+$/, '')}`
+    const path = deepLinkPath(url)
+    if (path && SHARED_LINK_PREFIXES.some((p) => path.startsWith(p))) return path
+  }
+  return null
+}

@@ -19,3 +19,14 @@ export function isNativeIOS(): boolean {
     .Capacitor
   return cap?.getPlatform?.() === 'ios'
 }
+
+/**
+ * Safari (or any browser) on an iPhone or iPad, not the app itself: the
+ * visitor who could have the app and does not. An iPad reports itself as a
+ * Mac, so a Mac with a touch screen counts too.
+ */
+export function isAppleMobileBrowser(): boolean {
+  if (typeof navigator === 'undefined' || isNativePlatform()) return false
+  const ua = navigator.userAgent
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+}

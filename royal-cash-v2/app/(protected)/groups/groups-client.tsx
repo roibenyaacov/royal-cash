@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { MoneyInput } from '@/components/ui/money-input'
 import { Toggle } from '@/components/ui/toggle'
 import { createGroupAction } from '@/app/actions/groups'
+import { PasteInvite } from '@/components/groups/paste-invite'
 import type { Group } from '@/lib/domain/types'
 
 function GroupAvatar({ name }: { name: string }) {
@@ -59,6 +60,7 @@ export default function GroupsClient({ initialGroups }: { initialGroups: Group[]
             <Button onClick={() => setShowCreate(true)}>
               {t.groups.createGroup}
             </Button>
+            <PasteInvite prominent />
           </div>
         ) : (
           <>
@@ -99,6 +101,7 @@ export default function GroupsClient({ initialGroups }: { initialGroups: Group[]
             >
               {t.groups.createGroup}
             </button>
+            <PasteInvite />
           </>
         )}
       </main>
