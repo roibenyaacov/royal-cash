@@ -58,6 +58,16 @@ function resolveSiteUrl(): string {
   return DEV_SITE_URL
 }
 
+/**
+ * The public domain in production, whatever deployment is serving. For
+ * links handed to the iOS app, which only accepts its own domain; the
+ * per-deployment VERCEL_URL that getSiteUrl can fall back to on the server
+ * would be ignored there.
+ */
+export function getPublicSiteUrl(): string {
+  return process.env.NODE_ENV === 'production' ? PRODUCTION_SITE_URL : getSiteUrl()
+}
+
 /** Canonical app origin for links, OAuth redirects, and QR codes. */
 export function getSiteUrl(): string {
   return resolveSiteUrl()

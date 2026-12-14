@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { APP_STORE_ID } from '@/lib/app-store'
-import { absoluteUrl } from '@/lib/site-url'
+import { getPublicSiteUrl } from '@/lib/site-url'
 
 /**
  * Invite links open the installed iOS app on their own: they are universal
@@ -18,7 +18,7 @@ export async function generateMetadata({
   return {
     itunes: {
       appId: APP_STORE_ID,
-      appArgument: absoluteUrl(`/invite/group/${encodeURIComponent(token)}`),
+      appArgument: `${getPublicSiteUrl()}/invite/group/${encodeURIComponent(token)}`,
     },
   }
 }
