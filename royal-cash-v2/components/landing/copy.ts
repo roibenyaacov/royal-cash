@@ -9,7 +9,7 @@ import type { Locale } from '@/lib/i18n/types'
 
 /** Flip to true once the app is live on the App Store. */
 export const APP_STORE_LIVE = true
-export const APP_STORE_URL = 'https://apps.apple.com/app/royal-cash/id6846509921'
+export { APP_STORE_URL } from '@/lib/app-store'
 
 export type LandingCopy = {
   nav: { how: string; inside: string; faq: string; signIn: string; language: string }
