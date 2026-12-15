@@ -35,6 +35,11 @@ const nextConfig: NextConfig = {
         source: '/.well-known/apple-app-site-association',
         destination: '/api/apple-app-site-association',
       },
+      // Android's counterpart: lets invite links open the Android app.
+      {
+        source: '/.well-known/assetlinks.json',
+        destination: '/api/assetlinks',
+      },
     ]
   },
   async headers() {

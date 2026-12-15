@@ -14,6 +14,7 @@ const PUBLIC_PATHS = [
   // Apple fetches this with no session and will not follow a redirect.
   '/.well-known',
   '/api/apple-app-site-association',
+  '/api/assetlinks',
 ]
 
 export async function proxy(request: NextRequest) {

@@ -9,9 +9,12 @@
     "lint": "eslint",
     "ios:sync": "cap sync ios",
     "ios:assets": "capacitor-assets generate --ios",
-    "ios:open": "cap open ios"
+    "ios:open": "cap open ios",
+    "android:sync": "cap sync android",
+    "android:assets": "capacitor-assets generate --android"
   },
   "dependencies": {
+    "@capacitor/android": "^7.4.3",
     "@capacitor/app": "^7.1.0",
     "@capacitor/browser": "^7.0.2",
     "@capacitor/core": "^7.4.3",

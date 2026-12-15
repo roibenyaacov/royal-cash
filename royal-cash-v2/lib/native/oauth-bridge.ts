@@ -9,7 +9,8 @@ import { isNativePlatform } from '@/lib/native/platform'
  * Google refuses OAuth inside an embedded web view and answers
  * `disallowed_useragent` instead — a deliberate anti-phishing measure, and
  * not something an app can opt out of. So the authorization step is handed
- * to the system browser (SFSafariViewController on iOS), which is also
+ * to the system browser (SFSafariViewController on iOS, a Chrome Custom Tab
+ * on Android), which is also
  * where the user's existing Google session already lives, so most sign-ins
  * never ask for a password at all.
  *
@@ -17,8 +18,9 @@ import { isNativePlatform } from '@/lib/native/platform'
  * HOW IT GETS BACK
  * ============================================
  * Supabase redirects to `app.royalcash://auth/callback`, a custom URL
- * scheme registered in the app's Info.plist. iOS always hands such a URL to
- * the app that owns the scheme, and it arrives here as an `appUrlOpen`
+ * scheme registered in the app's Info.plist (and, on Android, an intent filter
+ * in AndroidManifest.xml). The OS always hands such a URL to the app that
+ * owns the scheme, and it arrives here as an `appUrlOpen`
  * event.
  *
  * Not a universal link (`https://royalcash.app/auth/callback`): iOS does
@@ -46,6 +48,9 @@ import { isNativePlatform } from '@/lib/native/platform'
 export const NATIVE_CALLBACK_URL = 'app.royalcash://auth/callback'
 
 const CALLBACK_PATH = '/auth/callback'
+
+/** How long after the sign-in sheet closes a late sign-in return still counts. */
+const CALLBACK_GRACE_MS = 1000
 
 /**
  * Turns the URL the app was opened with into the page the web view should
@@ -153,6 +158,11 @@ export async function openOAuthUrl(url: string): Promise<boolean> {
   }
 
   await sheetClosed
+  // On Android the Custom Tab can report closing a moment before the app
+  // receives the sign-in return: the redirect itself is what hides the tab.
+  // Deciding "cancelled" at once would drop the listener and lose the code,
+  // so give the return a short while to arrive first.
+  if (!callbackArrived) await new Promise((resolve) => setTimeout(resolve, CALLBACK_GRACE_MS))
   if (callbackArrived) return new Promise<boolean>(() => {})
 
   void activeListener?.remove()

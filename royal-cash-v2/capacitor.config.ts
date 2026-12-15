@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
 /**
- * The native iOS shell.
+ * The native iOS and Android shells.
  *
  * ============================================
  * WHY THIS LOADS A REMOTE URL
@@ -66,6 +66,18 @@ const config: CapacitorConfig = {
     // app's background rather than a white flash.
     scrollEnabled: true,
     limitsNavigationsToAppBoundDomains: false,
+  },
+
+  android: {
+    // Matches the app's dark surface, so a slow first paint is not a white
+    // flash (the same reason as ios.backgroundColor above).
+    backgroundColor: '#0f0f0f',
+    // Android 15+ draws apps edge to edge, under the status and navigation
+    // bars. The pages pad for the iPhone notch through env(safe-area-inset-*),
+    // which Android's web view does not reliably report, so the shell keeps
+    // the web view clear of the system bars instead. The strip behind the
+    // bars is painted dark by the build (.github/workflows/android-play.yml).
+    adjustMarginsForEdgeToEdge: 'force',
   },
 
   plugins: {
