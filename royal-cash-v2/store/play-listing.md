@@ -1,7 +1,7 @@
 # Royal Cash: Google Play listing
 
 Images for the listing are in `store/play/` (icon 512, feature graphic
-1024x500, six phone screenshots at 1290x2580, Play's 2:1 limit).
+1024x500, six phone screenshots at 1440x2560, the 9:16 Play requires).
 
 Limits: name 30, short description 80, full description 4000.
 
