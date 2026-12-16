@@ -184,7 +184,7 @@ function SignOutButton({ className = '' }: { className?: string }) {
 
 export function AppBrandBar() {
   const pathname = usePathname()
-  const isLogin = pathname === '/login'
+  const isLogin = pathname === '/login' || pathname === '/login/email'
 
   // The landing page draws its own navigation.
   if (pathname === '/') return null

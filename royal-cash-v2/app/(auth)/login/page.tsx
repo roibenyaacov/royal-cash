@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Image from 'next/image'
+import Link from 'next/link'
 import { GoogleIcon } from '@/components/ui/google-icon'
 import { AppleIcon } from '@/components/ui/apple-icon'
 import { useAuth } from '@/hooks/use-auth'
@@ -124,6 +125,15 @@ export default function LoginPage() {
             <span>{t.auth.loginWithApple}</span>
           </button>
         </div>
+
+        {/* For accounts we create by hand, chiefly store reviewers, who
+            may not sign in with their own Google or Apple account. */}
+        <Link
+          href="/login/email"
+          className="mt-5 text-xs text-text-muted/70 underline-offset-4 hover:underline"
+        >
+          {t.auth.emailLoginLink}
+        </Link>
       </main>
 
       <footer className="relative z-10 flex flex-col items-center gap-4 pb-8">
