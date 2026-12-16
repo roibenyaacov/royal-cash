@@ -121,7 +121,8 @@ jobs:
 
           # Google Play only accepts new apps that target a recent Android.
           # Capacitor 7's template targets 35; Play wants 36 for new apps.
-          perl -pi -e 's/compileSdkVersion = \d+/compileSdkVersion = 36/; s/targetSdkVersion = \d+/targetSdkVersion = 36/' android/variables.gradle
+          # Play's automatic protection needs minSdk 24 (template has 23).
+          perl -pi -e 's/minSdkVersion = \d+/minSdkVersion = 24/; s/compileSdkVersion = \d+/compileSdkVersion = 36/; s/targetSdkVersion = \d+/targetSdkVersion = 36/' android/variables.gradle
           echo 'android.suppressUnsupportedCompileSdk=36' >> android/gradle.properties
           cat android/variables.gradle
 
