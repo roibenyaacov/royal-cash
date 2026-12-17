@@ -123,7 +123,7 @@ const he: LandingCopy = {
     first: 'סוגרים את הערב',
     second: 'בלי כאב ראש',
     support:
-      'Royal Cash מנהלת את הכסף של ערב הפוקר הביתי: כל הכניסות על שולחן אחד, ובסוף הערב רואים מיד מי משלם למי.',
+      'כל כניסה נרשמת, הפיצה מתחלקת בין כולם, ובסוף הערב כולם מקבלים בוואטסאפ מי חייב למי. אתם תשחקו, אנחנו נעשה את החשבון. חינם באפסטור.',
     action: 'פותחים שולחן',
     appStore: 'להורדה ב-App Store',
     appStoreSoon: 'בקרוב ב-App Store',
@@ -301,7 +301,7 @@ const en: LandingCopy = {
     first: 'Close the night',
     second: 'without the math',
     support:
-      'Royal Cash keeps the money at your home poker game: every buy-in on one table, and at the end of the night everyone sees who pays whom.',
+      'Every buy-in is logged, the pizza is split between everyone, and at the end of the night everyone gets who owes whom on WhatsApp. You play, we do the math. Free on the App Store.',
     action: 'Open a table',
     appStore: 'Download on the App Store',
     appStoreSoon: 'Coming to the App Store',

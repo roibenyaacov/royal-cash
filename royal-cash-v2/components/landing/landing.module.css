@@ -1576,7 +1576,8 @@ a.sheetBtn {
   grid-template-columns: 1fr auto 1fr;
   align-items: baseline;
   gap: 8px 24px;
-  padding: 22vh var(--m) calc(28px + env(safe-area-inset-bottom, 0px));
+  /* Room under the last line for the fixed download dock. */
+  padding: 22vh var(--m) calc(112px + env(safe-area-inset-bottom, 0px));
   font-size: var(--t-small);
 }
 .footWhat {
@@ -1623,16 +1624,21 @@ a.sheetBtn {
     justify-self: end;
   }
   .heroFrame {
-    order: 2;
+    order: 3;
     grid-column: 1;
     grid-row: auto;
     width: min(100%, 460px);
     justify-self: center;
   }
+  /* On phones the download badge sits right under the headline, so an
+     ad visitor sees it before scrolling. */
   .heroFoot {
-    order: 4;
+    order: 2;
     grid-column: 1;
     grid-row: auto;
+  }
+  .heroFoot .support {
+    margin-bottom: 16px;
   }
   
   
@@ -1753,4 +1759,24 @@ a.sheetBtn {
     opacity: 1;
     transform: none;
   }
+}
+
+/* ---------------------------------------------------------------- */
+/* Download dock: the App Store badge, fixed to the bottom             */
+/* ---------------------------------------------------------------- */
+.dock {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  padding: 36px var(--m) calc(14px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, rgba(15, 15, 15, 0.96) 45%, rgba(15, 15, 15, 0));
+  /* Only the badge takes taps; the fade above it lets them through. */
+  pointer-events: none;
+}
+.dock .badge {
+  pointer-events: auto;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.55));
 }
