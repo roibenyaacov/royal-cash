@@ -562,6 +562,14 @@ export function Landing() {
         </section>
       </main>
 
+      {/* The download badge rides along at the bottom the whole way down,
+          so a visitor from an ad never has to scroll back up to find it. */}
+      {APP_STORE_LIVE && (
+        <div className={s.dock}>
+          <AppStoreBadge locale={locale} label={c.hero.appStore} />
+        </div>
+      )}
+
       <footer className={s.footer}>
         <p className={s.footWhat}>Royal Cash · {c.footer.what}</p>
         <p className={s.footLinks}>

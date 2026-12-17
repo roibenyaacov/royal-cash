@@ -1770,7 +1770,9 @@ a.sheetBtn {
   bottom: 0;
   z-index: 50;
   display: flex;
-  justify-content: center;
+  /* Bottom right in both languages: ltr here so flex-end is the right edge. */
+  direction: ltr;
+  justify-content: flex-end;
   padding: 36px var(--m) calc(14px + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(to top, rgba(15, 15, 15, 0.96) 45%, rgba(15, 15, 15, 0));
   /* Only the badge takes taps; the fade above it lets them through. */
