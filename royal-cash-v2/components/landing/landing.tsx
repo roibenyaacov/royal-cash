@@ -116,6 +116,8 @@ function LiveSettle({ c, name }: { c: LandingCopy['live']; name: (id: string) =>
     ...transfers.map((t) => c.summaryLine(name(t.from), name(t.to), t.amount)),
     '',
     c.summaryClose,
+    '',
+    c.summaryDownload,
   ].join('\n')
 
   function step(i: number, by: number) {

@@ -38,6 +38,7 @@ export type LandingCopy = {
     summaryTitle: string
     summaryLine: (from: string, to: string, amount: number) => string
     summaryClose: string
+    summaryDownload: string
   }
   table: {
     label: string
@@ -165,6 +166,7 @@ const he: LandingCopy = {
     summaryTitle: 'Royal Cash - סיכום שולחן',
     summaryLine: (from, to, amount) => `${from} מעביר ל${to} ${amount}₪`,
     summaryClose: 'נתראה בערב הבא !',
+    summaryDownload: 'ערב טוב נסגר עם רויאל קאש.\nלהורדה: https://royalcash.app',
   },
   how: {
     heading: 'מהפתיחה ועד הסגירה',
@@ -343,6 +345,7 @@ const en: LandingCopy = {
     summaryTitle: 'Royal Cash - table summary',
     summaryLine: (from, to, amount) => `${from} pays ${to} ₪${amount}`,
     summaryClose: 'See you next time!',
+    summaryDownload: 'A good night, settled with Royal Cash.\nGet it: https://royalcash.app',
   },
   how: {
     heading: 'From open to close',

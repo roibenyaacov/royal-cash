@@ -88,6 +88,7 @@ describe('generateSummaryText', () => {
     expect(text).toContain('תמר מעביר לרועי 100₪')
     expect(text).toContain('\u202Bשישי בערב\u202C')
     expect(text).toContain('נתראה בערב הבא !')
+    expect(text.trimEnd().endsWith('https://royalcash.app')).toBe(true)
     expect(text).not.toContain('♦')
     expect(text).not.toContain('!נתראה')
   })

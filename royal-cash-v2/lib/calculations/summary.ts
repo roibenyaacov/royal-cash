@@ -1,5 +1,6 @@
 import type { Game, GameResult } from '@/lib/domain/types'
 import type { SettlementTransfer } from './settlement'
+import { DOWNLOAD_PAGE_URL } from '@/lib/app-store'
 
 const CURRENCY_SYMBOLS: Record<string, string> = { ILS: '₪', USD: '$', EUR: '€' }
 
@@ -26,7 +27,9 @@ export function generateWhatsAppSettlementText(
     }
   }
 
-  lines.push('', 'נתראה בערב הבא !')
+  // Every summary lands in a group chat full of people who might want the
+  // app for their own game: the last line says where to get it.
+  lines.push('', 'נתראה בערב הבא !', '', 'ערב טוב נסגר עם רויאל קאש.', `להורדה: ${DOWNLOAD_PAGE_URL}`)
   return lines.join('\n')
 }
 
