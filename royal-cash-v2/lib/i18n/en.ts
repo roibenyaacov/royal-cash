@@ -256,6 +256,7 @@ export const en = {
     backToGroup: 'Back to group',
     leaveWithoutSaving: 'Leave without saving to history',
     savingGame: 'Saving game...',
+    saveFailed: 'Could not save the game. Check your connection and try again.',
     shareWhatsApp: 'Share on WhatsApp',
   },
   profile: {

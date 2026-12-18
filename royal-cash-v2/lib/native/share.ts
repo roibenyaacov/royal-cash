@@ -9,21 +9,30 @@ import { isNativePlatform } from '@/lib/native/platform'
  * where the group talks. The native sheet lets them send it wherever they
  * actually are, without leaving the app on the way.
  *
- * Returns false when nothing was shared — cancelled, unavailable, or on
- * the web — so the caller can fall back to the `wa.me` link.
+ * 'unavailable' means there is no share sheet here (the web, or the plugin
+ * is missing), so the caller should fall back to the `wa.me` link.
+ * 'dismissed' means the sheet opened and was closed, or threw on the way
+ * back from another app: the person already saw their choices, so the
+ * caller must not open WhatsApp on top of that.
  */
-export async function shareText(text: string, title?: string): Promise<boolean> {
-  if (!isNativePlatform()) return false
+export type ShareOutcome = 'shared' | 'dismissed' | 'unavailable'
+
+export async function shareText(text: string, title?: string): Promise<ShareOutcome> {
+  if (!isNativePlatform()) return 'unavailable'
+  let Share: typeof import('@capacitor/share').Share
   try {
-    const { Share } = await import('@capacitor/share')
+    ;({ Share } = await import('@capacitor/share'))
     const { value } = await Share.canShare()
-    if (!value) return false
-    await Share.share({ text, title, dialogTitle: title })
-    return true
+    if (!value) return 'unavailable'
   } catch (err) {
-    // A cancelled share sheet throws too, which is not an error worth
-    // reporting — either way the caller should not also open WhatsApp.
-    console.error('Native share unavailable or cancelled:', err)
-    return false
+    console.error('Native share unavailable:', err)
+    return 'unavailable'
+  }
+  try {
+    await Share.share({ text, title, dialogTitle: title })
+    return 'shared'
+  } catch {
+    // A closed sheet rejects too; not an error worth reporting.
+    return 'dismissed'
   }
 }

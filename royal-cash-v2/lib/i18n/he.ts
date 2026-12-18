@@ -249,6 +249,7 @@ export const he = {
     backToGroup: 'חזור לשולחן',
     leaveWithoutSaving: 'יציאה בלי לשמור להיסטוריה',
     savingGame: 'שומר משחק...',
+    saveFailed: 'לא הצלחנו לשמור את המשחק. בדוק את החיבור ונסה שוב.',
     shareWhatsApp: 'שתף בוואטסאפ',
   },
   profile: {

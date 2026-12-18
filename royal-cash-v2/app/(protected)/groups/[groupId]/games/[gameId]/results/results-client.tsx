@@ -10,6 +10,7 @@ import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { generateWhatsAppSettlementText } from '@/lib/calculations/summary'
 import { finalizeGameAction, reopenGameAction } from '@/app/actions/games'
 import { shareText } from '@/lib/native/share'
+import { isNativePlatform } from '@/lib/native/platform'
 import { notifySuccess } from '@/lib/native/feedback'
 import type { Game, Player, GameResult, Settlement } from '@/lib/domain/types'
 
@@ -34,6 +35,7 @@ export default function ResultsClient({
   const [finalizing, setFinalizing] = useState(false)
   const [reopening, setReopening] = useState(false)
   const [reopenError, setReopenError] = useState('')
+  const [saveError, setSaveError] = useState('')
   const [showReopenConfirm, setShowReopenConfirm] = useState(false)
 
   const playerNames = useMemo(
@@ -62,17 +64,26 @@ export default function ResultsClient({
     [settlements],
   )
 
-  const finalizeAndNavigate = useCallback(async () => {
-    if (finalizing) return
+  // Save the table to the group's history. On failure the buttons come
+  // back and the screen says so, rather than failing silently.
+  const finalize = useCallback(async (): Promise<boolean> => {
     setFinalizing(true)
+    setSaveError('')
     try {
       await finalizeGameAction(gameId, groupId)
-      router.push(`/groups/${groupId}`)
+      return true
     } catch (err) {
       console.error('Failed to finalize game:', err)
+      setSaveError(t.results.saveFailed)
       setFinalizing(false)
+      return false
     }
-  }, [gameId, groupId, finalizing, router])
+  }, [gameId, groupId])
+
+  const finalizeAndNavigate = useCallback(async () => {
+    if (finalizing) return
+    if (await finalize()) router.push(`/groups/${groupId}`)
+  }, [finalizing, finalize, groupId, router])
 
   // Send the game back to the cash-out form with the entered amounts intact,
   // for when the settlements come out wrong and need a correction.
@@ -123,22 +134,30 @@ export default function ResultsClient({
     }
 
     const text = generateWhatsAppSettlementText(game, settlementTransfers, playerNames)
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`
 
-    // In the app the system share sheet puts the settlement wherever the
-    // group actually talks, without bouncing out through Safari first. On
-    // the web, and if the sheet is dismissed, fall back to the wa.me link
-    // that has always been there.
-    const shared = await shareText(text, t.results.settlements)
-    if (!shared) {
-      window.open(
-        `https://wa.me/?text=${encodeURIComponent(text)}`,
-        '_blank',
-        'noopener,noreferrer',
-      )
+    if (!isNativePlatform()) {
+      // On the web, open WhatsApp first, still inside the tap: a browser
+      // blocks a window opened after an await. This tab saves meanwhile.
+      window.open(waUrl, '_blank', 'noopener,noreferrer')
+      await finalizeAndNavigate()
+      return
     }
 
+    // In the app, save BEFORE the share sheet. Picking WhatsApp sends the
+    // app to the background, and Android may suspend or reload it before
+    // the share comes back; saving afterwards used to leave the table
+    // closed but never saved, with nothing on screen to say so.
+    if (!(await finalize())) return
+
+    // The system sheet puts the settlement wherever the group actually
+    // talks. Only with no sheet at all fall back to wa.me; a dismissed
+    // sheet is the person's choice, not a reason to open WhatsApp anyway.
+    const outcome = await shareText(text, t.results.settlements)
+    if (outcome === 'unavailable') window.open(waUrl, '_blank', 'noopener,noreferrer')
+
     await notifySuccess()
-    await finalizeAndNavigate()
+    router.push(`/groups/${groupId}`)
   }, [
     game,
     settlementTransfers,
@@ -147,6 +166,7 @@ export default function ResultsClient({
     isFinalized,
     groupId,
     router,
+    finalize,
     finalizeAndNavigate,
   ])
 
@@ -256,6 +276,9 @@ export default function ResultsClient({
           </section>
         )}
 
+        {saveError && (
+          <p className="text-sm text-negative text-center" role="alert">{saveError}</p>
+        )}
         {reopenError && (
           <p className="text-sm text-negative text-center">{reopenError}</p>
         )}
