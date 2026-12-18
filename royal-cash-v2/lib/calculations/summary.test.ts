@@ -85,11 +85,27 @@ describe('generateSummaryText', () => {
       names,
     )
 
-    expect(text).toContain('תמר מעביר לרועי 100₪')
-    expect(text).toContain('\u202Bשישי בערב\u202C')
+    expect(text).toContain('תמר\u200F מעביר לרועי\u200F: 100₪')
+    expect(text).toContain('שישי בערב\u200F')
     expect(text).toContain('נתראה בערב הבא !')
     expect(text.trimEnd().endsWith('https://royalcash.app')).toBe(true)
     expect(text).not.toContain('♦')
     expect(text).not.toContain('!נתראה')
+  })
+
+  it('keeps every WhatsApp line right-to-left when names are in English', () => {
+    const text = generateWhatsAppSettlementText(
+      { name: 'Friday', currency: 'ILS' },
+      [{ from: 'dvir', to: 'yuval', amount: 150 }],
+      new Map([
+        ['dvir', 'Dvir'],
+        ['yuval', 'Yuval'],
+      ]),
+    )
+
+    for (const line of text.split('\n').filter(Boolean)) {
+      expect(line.startsWith('\u200F')).toBe(true)
+    }
+    expect(text).toContain('Dvir\u200F מעביר ל-Yuval\u200F: 150₪')
   })
 })

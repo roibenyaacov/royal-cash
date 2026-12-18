@@ -5,9 +5,17 @@ import { DOWNLOAD_PAGE_URL } from '@/lib/app-store'
 const CURRENCY_SYMBOLS: Record<string, string> = { ILS: '₪', USD: '$', EUR: '€' }
 
 /** Force RTL display for the table name line in WhatsApp (mixed Hebrew/Latin/numbers). */
-function formatRtlGameName(name: string): string {
-  return `\u202B${name}\u202C`
-}
+// WhatsApp picks each line's direction from its first letter, so a line
+// that opens with an English name ("Dvir מעביר לYuval 150₪") flips to
+// left-to-right and scrambles. An invisible right-to-left mark (RLM) at the
+// start of every line keeps it Hebrew, and one after each name stops an
+// English name from pulling the amount next to it into its own run.
+const RLM = '\u200F'
+
+const isHebrew = (text: string) => /^[\u0590-\u05FF]/.test(text.trim())
+
+/** A name followed by an RLM, so what comes after it stays right-to-left. */
+const rtlName = (name: string) => `${name}${RLM}`
 
 export function generateWhatsAppSettlementText(
   game: Pick<Game, 'name' | 'currency'>,
@@ -15,7 +23,7 @@ export function generateWhatsAppSettlementText(
   playerNames: Map<string, string>,
 ): string {
   const symbol = CURRENCY_SYMBOLS[game.currency] ?? '₪'
-  const lines: string[] = ['Royal Cash - סיכום שולחן', formatRtlGameName(game.name), '']
+  const lines: string[] = ['סיכום שולחן – Royal Cash', rtlName(game.name), '']
 
   if (settlements.length === 0) {
     lines.push('קיזוזים: אין')
@@ -23,14 +31,16 @@ export function generateWhatsAppSettlementText(
     for (const s of settlements) {
       const from = playerNames.get(s.from) ?? s.from
       const to = playerNames.get(s.to) ?? s.to
-      lines.push(`${from} מעביר ל${to} ${s.amount}${symbol}`)
+      // "ל-Yuval" reads as a name; "לYuval" reads as one strange word.
+      const toPrefix = isHebrew(to) ? 'ל' : 'ל-'
+      lines.push(`${rtlName(from)} מעביר ${toPrefix}${rtlName(to)}: ${s.amount}${symbol}`)
     }
   }
 
   // Every summary lands in a group chat full of people who might want the
   // app for their own game: the last line says where to get it.
   lines.push('', 'נתראה בערב הבא !', '', 'ערב טוב נסגר עם רויאל קאש.', `להורדה: ${DOWNLOAD_PAGE_URL}`)
-  return lines.join('\n')
+  return lines.map((line) => (line ? RLM + line : line)).join('\n')
 }
 
 type PlayerNameMap = Map<string, string>
