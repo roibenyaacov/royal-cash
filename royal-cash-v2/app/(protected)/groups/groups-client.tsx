@@ -1,7 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { t } from '@/lib/i18n/dictionary'
+import { LiveGameCard, type LiveGame } from '@/components/groups/live-game-card'
+import { QuickActions } from '@/components/groups/quick-actions'
+import { greetingKey } from '@/lib/display/home'
+import type { GroupSummary, LiveGameSnapshot } from '@/lib/db/home'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
@@ -12,17 +16,23 @@ import { createGroupAction } from '@/app/actions/groups'
 import { PasteInvite } from '@/components/groups/paste-invite'
 import type { Group } from '@/lib/domain/types'
 
-function GroupAvatar({ name }: { name: string }) {
-  const initial = name.trim().charAt(0) || '?'
-  return (
-    <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 bg-surface border border-accent/25">
-      <span className="text-accent font-bold text-lg leading-none">{initial}</span>
-    </div>
-  )
-}
-
-export default function GroupsClient({ initialGroups }: { initialGroups: Group[] }) {
+export default function GroupsClient({
+  initialGroups,
+  summaries = {},
+  liveGames = [],
+  liveSnapshot = null,
+  firstName = '',
+}: {
+  initialGroups: Group[]
+  summaries?: Record<string, GroupSummary>
+  liveGames?: LiveGame[]
+  liveSnapshot?: LiveGameSnapshot | null
+  firstName?: string
+}) {
   const [groups, setGroups] = useState<Group[]>(initialGroups)
+  const [now, setNow] = useState<Date | null>(null)
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setNow(new Date()), [])
   const [showCreate, setShowCreate] = useState(false)
   const [newGroupName, setNewGroupName] = useState('')
   const [saving, setSaving] = useState(false)
@@ -64,11 +74,32 @@ export default function GroupsClient({ initialGroups }: { initialGroups: Group[]
           </div>
         ) : (
           <>
+            <p className="text-[20px] font-semibold text-text-primary min-h-[30px] px-1">
+              {now && (
+                <>
+                  {t.groups[greetingKey(now.getHours())]}
+                  {firstName ? `, ${firstName}` : ''}
+                </>
+              )}
+            </p>
+
+            {liveGames.length > 0 && (
+              <LiveGameCard games={liveGames} initialSnapshot={liveSnapshot} />
+            )}
+
+            <QuickActions
+              groups={groups.map((g) => ({
+                id: g.id,
+                name: g.name,
+                playerCount: summaries[g.id]?.playerCount ?? 0,
+                lastGameDate: summaries[g.id]?.lastGameDate ?? null,
+              }))}
+            />
+
             <div className="flex flex-col gap-2">
               {groups.map((group) => (
                 <a key={group.id} href={`/groups/${group.id}`}>
-                  <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-surface-elevated border border-border active:bg-surface transition-colors">
-                    <GroupAvatar name={group.name} />
+                  <div className="flex items-center gap-3 px-4 py-4 rounded-2xl bg-surface-elevated border border-border active:bg-surface transition-colors">
                     <div className="flex-1 min-w-0">
                       <p className="font-semibold text-text-primary truncate text-base">
                         {group.name}
@@ -96,8 +127,7 @@ export default function GroupsClient({ initialGroups }: { initialGroups: Group[]
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              className="w-full py-4 rounded-2xl font-bold text-base text-black mt-1 active:opacity-85 transition-opacity"
-              style={{ background: 'linear-gradient(135deg, #c9a84c 0%, #e8c96a 50%, #c9a84c 100%)' }}
+              className="w-full py-3.5 rounded-2xl font-semibold text-[15px] text-accent border border-accent/40 bg-surface mt-1 active:bg-surface-elevated transition-colors min-h-[48px]"
             >
               {t.groups.createGroup}
             </button>

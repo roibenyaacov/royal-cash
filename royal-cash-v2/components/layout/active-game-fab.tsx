@@ -89,7 +89,10 @@ export function ActiveGameFab() {
     current != null &&
     pathname.startsWith(`/groups/${current.group_id}/games/${current.id}`)
 
-  if (!current || insideCurrent) return null
+  // The home screen shows the same game in its "playing now" card.
+  const onHome = pathname === '/groups'
+
+  if (!current || insideCurrent || onHome) return null
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
