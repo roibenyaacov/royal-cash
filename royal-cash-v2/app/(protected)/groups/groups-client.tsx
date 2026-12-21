@@ -1,38 +1,89 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { t } from '@/lib/i18n/dictionary'
-import { LiveGameCard, type LiveGame } from '@/components/groups/live-game-card'
-import { QuickActions } from '@/components/groups/quick-actions'
-import { greetingKey } from '@/lib/display/home'
-import type { GroupSummary, LiveGameSnapshot } from '@/lib/db/home'
-import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Input } from '@/components/ui/input'
 import { MoneyInput } from '@/components/ui/money-input'
 import { Toggle } from '@/components/ui/toggle'
-import { createGroupAction } from '@/app/actions/groups'
+import { Loading } from '@/components/ui/loading'
+import { InviteLink } from '@/components/ui/invite-link'
 import { PasteInvite } from '@/components/groups/paste-invite'
-import type { Group } from '@/lib/domain/types'
+import { createGroupAction } from '@/app/actions/groups'
+import { generateGroupInviteLink } from '@/app/actions/invites'
+import { getGroupInviteUrl } from '@/lib/site-url'
+import { GroupChips, rememberHomeGroup, type HomeGroupChip } from '@/components/home/group-chips'
+import { HomeActions } from '@/components/home/home-actions'
+import { LiveHero } from '@/components/home/live-hero'
+import {
+  GroupBoard,
+  HotPlayerCard,
+  PlayersStrip,
+  RecentNights,
+  type HomePlayer,
+} from '@/components/home/group-stats'
+import { Chevron, GOLD, Reveal } from '@/components/home/home-bits'
+import { greetingKey } from '@/lib/display/home'
+import type { BoardRow, HotPlayer, NightSummary } from '@/lib/display/home-board'
+import type { LiveGameSnapshot } from '@/lib/db/home'
+import type { Currency, Group } from '@/lib/domain/types'
+
+export type HomeData = {
+  group: { id: string; name: string }
+  chips: HomeGroupChip[]
+  lastNightDate: string | null
+  players: HomePlayer[]
+  /** One-night players who appear in results but not in the roster. */
+  extraPlayers: HomePlayer[]
+  live: {
+    gameId: string
+    currency: Currency
+    createdAt: string
+    snapshot: LiveGameSnapshot | null
+    seatedIds: string[]
+  } | null
+  liveElsewhere: { gameId: string; groupId: string; groupName: string } | null
+  board: BoardRow[]
+  boardNights: number
+  hot: HotPlayer | null
+  recent: NightSummary[]
+}
+
+function lastNightLabel(date: string | null, now: Date): string {
+  if (!date) return t.home.noNightsYet
+  const then = new Date(`${date}T12:00:00`)
+  const days = Math.round(
+    (new Date(now.toDateString()).getTime() - new Date(then.toDateString()).getTime()) / 86_400_000,
+  )
+  const when =
+    days <= 0
+      ? t.home.today
+      : days === 1
+        ? t.home.yesterday
+        : days < 14
+          ? t.home.daysAgo.replace('{n}', String(days))
+          : t.home.weeksAgo.replace('{n}', String(Math.round(days / 7)))
+  return t.home.lastNight.replace('{when}', when)
+}
 
 export default function GroupsClient({
   initialGroups,
-  summaries = {},
-  liveGames = [],
-  liveSnapshot = null,
   firstName = '',
+  home,
 }: {
   initialGroups: Group[]
-  summaries?: Record<string, GroupSummary>
-  liveGames?: LiveGame[]
-  liveSnapshot?: LiveGameSnapshot | null
   firstName?: string
+  home: HomeData | null
 }) {
-  const [groups, setGroups] = useState<Group[]>(initialGroups)
+  const router = useRouter()
   const [now, setNow] = useState<Date | null>(null)
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setNow(new Date()), [])
+
+  // ----- create group -----
   const [showCreate, setShowCreate] = useState(false)
   const [newGroupName, setNewGroupName] = useState('')
   const [saving, setSaving] = useState(false)
@@ -49,9 +100,11 @@ export default function GroupsClient({
         defaultBuyIn: parsedBuyIn,
         membersCanRemovePlayers: membersCanRemove,
       })
-      setGroups((prev) => [group, ...prev])
+      // The new group becomes home.
+      rememberHomeGroup(group.id)
       setNewGroupName('')
       setShowCreate(false)
+      router.refresh()
     } catch (err) {
       console.error('Failed to create group:', err)
     } finally {
@@ -59,117 +112,237 @@ export default function GroupsClient({
     }
   }
 
-  return (
-    <>
-      <PageHeader title={t.groups.myGroups} />
+  // ----- invite -----
+  const groupId = home?.group.id ?? null
+  const [showInvite, setShowInvite] = useState(false)
+  const [invite, setInvite] = useState<{ groupId: string; url: string } | null>(null)
+  const [generatingInvite, setGeneratingInvite] = useState(false)
+  const inviteUrl = invite && invite.groupId === groupId ? invite.url : null
+  async function handleGenerateInvite() {
+    if (!groupId) return
+    setGeneratingInvite(true)
+    try {
+      const { token } = await generateGroupInviteLink(groupId, { role: 'member' })
+      setInvite({ groupId, url: getGroupInviteUrl(token) })
+    } catch (err) {
+      console.error('Failed to generate invite:', err)
+    } finally {
+      setGeneratingInvite(false)
+    }
+  }
 
-      <main className="flex-1 px-4 py-4 flex flex-col gap-3">
-        {groups.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 py-20">
-            <p className="text-text-muted text-sm text-center">{t.groups.noGroups}</p>
-            <Button onClick={() => setShowCreate(true)}>
-              {t.groups.createGroup}
-            </Button>
-            <PasteInvite prominent />
+  const byId = useMemo(() => {
+    const m = new Map<string, HomePlayer>()
+    for (const p of [...(home?.extraPlayers ?? []), ...(home?.players ?? [])]) m.set(p.id, p)
+    return m
+  }, [home])
+
+  const createSheet = (
+    <BottomSheet open={showCreate} onClose={() => setShowCreate(false)} title={t.groups.createGroup}>
+      <div className="flex flex-col gap-4">
+        <Input
+          label={t.groups.groupName}
+          value={newGroupName}
+          onChange={(e) => setNewGroupName(e.target.value)}
+          placeholder="Friday Night Poker"
+          autoFocus
+        />
+        <div>
+          <MoneyInput
+            label={t.groups.defaultBuyIn}
+            value={newBuyIn}
+            onChange={(e) => setNewBuyIn(e.target.value.replace(/\D/g, ''))}
+          />
+          <p className="text-xs text-text-muted mt-1.5">{t.groups.defaultBuyInHint}</p>
+        </div>
+        <Toggle
+          checked={membersCanRemove}
+          onChange={setMembersCanRemove}
+          label={t.groups.membersCanRemove}
+          hint={t.groups.membersCanRemoveHint}
+        />
+        <Button fullWidth onClick={handleCreate} disabled={!newGroupName.trim() || !buyInValid || saving}>
+          {saving ? t.common.loading : t.groups.createGroup}
+        </Button>
+        {initialGroups.length > 0 && (
+          <div className="pt-2 border-t border-border">
+            <PasteInvite />
           </div>
-        ) : (
-          <>
-            <p className="text-[20px] font-semibold text-text-primary min-h-[30px] px-1">
-              {now && (
-                <>
-                  {t.groups[greetingKey(now.getHours())]}
-                  {firstName ? `, ${firstName}` : ''}
-                </>
-              )}
-            </p>
+        )}
+      </div>
+    </BottomSheet>
+  )
 
-            {liveGames.length > 0 && (
-              <LiveGameCard games={liveGames} initialSnapshot={liveSnapshot} />
-            )}
-
-            <QuickActions
-              groups={groups.map((g) => ({
-                id: g.id,
-                name: g.name,
-                playerCount: summaries[g.id]?.playerCount ?? 0,
-                lastGameDate: summaries[g.id]?.lastGameDate ?? null,
-              }))}
-            />
-
-            <div className="flex flex-col gap-2">
-              {groups.map((group) => (
-                <a key={group.id} href={`/groups/${group.id}`}>
-                  <div className="flex items-center gap-3 px-4 py-4 rounded-2xl bg-surface-elevated border border-border active:bg-surface transition-colors">
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-text-primary truncate text-base">
-                        {group.name}
-                      </p>
-                    </div>
-                    <svg
-                      viewBox="0 0 8 13"
-                      fill="none"
-                      className="w-[7px] h-[11px] shrink-0 opacity-35 text-text-secondary"
-                      aria-hidden
-                    >
-                      <path
-                        d="M7 1L1 6.5L7 12"
-                        stroke="currentColor"
-                        strokeWidth="1.75"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </div>
-                </a>
-              ))}
+  // ----- first visit: no group yet -----
+  if (!home) {
+    const steps = [
+      [t.home.welcomeStep1, t.home.welcomeStep1Hint],
+      [t.home.welcomeStep2, t.home.welcomeStep2Hint],
+      [t.home.welcomeStep3, t.home.welcomeStep3Hint],
+    ] as const
+    return (
+      <>
+        <main className="flex-1 flex flex-col justify-center px-6 pb-10 pt-6 text-center">
+          <Reveal index={0}>
+            <div
+              className="mx-auto mb-6 w-24 h-24 rounded-[28px] border border-accent/45 flex items-center justify-center text-accent"
+              style={{ background: 'radial-gradient(circle at 30% 25%, #2a2416, #141414)' }}
+            >
+              <svg viewBox="0 0 24 24" className="w-11 h-11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
+                <path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" />
+              </svg>
             </div>
-
+          </Reveal>
+          <Reveal index={1}>
+            <h1 className="text-[26px] font-extrabold tracking-tight text-text-primary">
+              {firstName ? t.home.welcomeName.replace('{name}', firstName) : t.home.welcome}
+            </h1>
+            <p className="text-[15px] text-text-secondary mt-2 leading-relaxed">{t.home.welcomeBody}</p>
+          </Reveal>
+          <div className="flex flex-col gap-2.5 my-7 text-start">
+            {steps.map(([title, hint], idx) => (
+              <Reveal key={idx} index={2 + idx}>
+                <div className="flex items-center gap-3 rounded-2xl bg-surface border border-border px-3.5 py-3">
+                  <span className="w-7 h-7 rounded-full bg-accent/15 text-accent text-[13px] font-extrabold flex items-center justify-center shrink-0">
+                    {idx + 1}
+                  </span>
+                  <span>
+                    <span className="block text-[14px] text-text-primary">{title}</span>
+                    <span className="block text-[12px] text-text-muted">{hint}</span>
+                  </span>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+          <Reveal index={5} className="flex flex-col gap-3">
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              className="w-full py-3.5 rounded-2xl font-semibold text-[15px] text-accent border border-accent/40 bg-surface mt-1 active:bg-surface-elevated transition-colors min-h-[48px]"
+              className="h-[52px] rounded-xl text-[16px] font-extrabold text-[#1b1407] active:opacity-85"
+              style={{ background: GOLD }}
             >
               {t.groups.createGroup}
             </button>
-            <PasteInvite />
-          </>
+            <PasteInvite prominent />
+          </Reveal>
+        </main>
+        {createSheet}
+      </>
+    )
+  }
+
+  // ----- the group home -----
+  const { group, live } = home
+  const seated = live
+    ? live.seatedIds.map((id) => byId.get(id)).filter((p): p is HomePlayer => !!p)
+    : []
+  let step = 0
+
+  return (
+    <>
+      <main className="flex-1 px-4 pt-3 pb-8 flex flex-col gap-6">
+        <div className="flex flex-col gap-3.5">
+          <Reveal index={step++} className="px-1">
+            <h1 className="text-[30px] font-extrabold tracking-tight leading-[1.1] text-text-primary truncate">
+              {group.name}
+            </h1>
+            <p className="text-[14px] text-text-secondary mt-1 min-h-[21px]">
+              {now && (
+                <>
+                  {t.groups[greetingKey(now.getHours())]}
+                  {firstName ? `, ${firstName}` : ''} · {lastNightLabel(home.lastNightDate, now)}
+                </>
+              )}
+            </p>
+          </Reveal>
+
+          <Reveal index={step++}>
+            <GroupChips groups={home.chips} selectedId={group.id} onAdd={() => setShowCreate(true)} />
+          </Reveal>
+
+          {home.liveElsewhere && (
+            <Reveal index={step++}>
+              <Link
+                href={`/groups/${home.liveElsewhere.groupId}/games/${home.liveElsewhere.gameId}`}
+                className="flex items-center gap-2.5 rounded-xl border border-positive/25 bg-positive/[0.07] px-3.5 py-2.5 text-[13px] text-text-primary active:bg-positive/10"
+              >
+                <span className="home-ping w-[7px] h-[7px] rounded-full bg-positive shrink-0" />
+                <span className="truncate">{t.home.liveIn.replace('{group}', home.liveElsewhere.groupName)}</span>
+                <Chevron className="ms-auto text-positive" />
+              </Link>
+            </Reveal>
+          )}
+
+          <Reveal index={step++}>
+            {live ? (
+              <LiveHero
+                gameId={live.gameId}
+                groupId={group.id}
+                currency={live.currency}
+                createdAt={live.createdAt}
+                initialSnapshot={live.snapshot}
+                seated={seated.map((p) => ({ id: p.id, avatarSeed: p.avatarSeed, imageUrl: p.imageUrl, name: p.name }))}
+              />
+            ) : (
+              <HomeActions groupId={group.id} canOpen={home.players.length >= 2} />
+            )}
+          </Reveal>
+        </div>
+
+        {home.hot && (
+          <Reveal index={step++}>
+            <HotPlayerCard hot={home.hot} player={byId.get(home.hot.playerId)} currency="ILS" />
+          </Reveal>
         )}
+
+        <Reveal index={step++}>
+          <GroupBoard
+            rows={home.board}
+            players={byId}
+            currency="ILS"
+            nights={home.boardNights}
+            historyHref={`/groups/${group.id}`}
+          />
+        </Reveal>
+
+        {home.recent.length > 0 && (
+          <Reveal index={step++}>
+            <RecentNights nights={home.recent} players={byId} currency="ILS" groupId={group.id} />
+          </Reveal>
+        )}
+
+        <Reveal index={step++}>
+          <PlayersStrip
+            players={home.players}
+            manageHref={`/groups/${group.id}`}
+            onInvite={() => {
+              setShowInvite(true)
+              if (!inviteUrl) handleGenerateInvite()
+            }}
+          />
+        </Reveal>
       </main>
 
-      <BottomSheet
-        open={showCreate}
-        onClose={() => setShowCreate(false)}
-        title={t.groups.createGroup}
-      >
+      {createSheet}
+
+      <BottomSheet open={showInvite} onClose={() => setShowInvite(false)} title={t.invites.inviteToGroup}>
         <div className="flex flex-col gap-4">
-          <Input
-            label={t.groups.groupName}
-            value={newGroupName}
-            onChange={(e) => setNewGroupName(e.target.value)}
-            placeholder="Friday Night Poker"
-            autoFocus
-          />
-          <div>
-            <MoneyInput
-              label={t.groups.defaultBuyIn}
-              value={newBuyIn}
-              onChange={(e) => setNewBuyIn(e.target.value.replace(/\D/g, ''))}
+          <p className="text-sm text-text-secondary">{t.invites.inviteToGroupDesc}</p>
+          {generatingInvite ? (
+            <div className="flex justify-center py-4">
+              <Loading />
+            </div>
+          ) : inviteUrl ? (
+            <InviteLink
+              url={inviteUrl}
+              title={t.invites.inviteToGroup}
+              message={t.invites.groupInviteMessage.replace('{groupName}', group.name)}
             />
-            <p className="text-xs text-text-muted mt-1.5">{t.groups.defaultBuyInHint}</p>
-          </div>
-          <Toggle
-            checked={membersCanRemove}
-            onChange={setMembersCanRemove}
-            label={t.groups.membersCanRemove}
-            hint={t.groups.membersCanRemoveHint}
-          />
-          <Button
-            fullWidth
-            onClick={handleCreate}
-            disabled={!newGroupName.trim() || !buyInValid || saving}
-          >
-            {saving ? t.common.loading : t.groups.createGroup}
-          </Button>
+          ) : (
+            <Button fullWidth onClick={handleGenerateInvite}>
+              {t.invites.generateGroupLink}
+            </Button>
+          )}
         </div>
       </BottomSheet>
     </>

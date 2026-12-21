@@ -1,58 +1,118 @@
+import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { getGroups } from '@/lib/db/groups'
 import { getMyActiveGames } from '@/lib/db/games'
 import { getProfile } from '@/lib/db/profile'
+import { getGroupPlayers, getPlayersByIds } from '@/lib/db/players'
 import {
+  getGroupNights,
   getGroupSummaries,
   getLiveGameSnapshot,
   type GroupSummary,
 } from '@/lib/db/home'
-import GroupsClient from './groups-client'
-import type { LiveGame } from '@/components/groups/live-game-card'
-import type { Game } from '@/lib/domain/types'
+import { buildBoard, pickHotPlayer, summarizeNight, type Night } from '@/lib/display/home-board'
+import { HOME_GROUP_COOKIE } from '@/components/home/group-chips'
+import type { HomePlayer } from '@/components/home/group-stats'
+import GroupsClient, { type HomeData } from './groups-client'
+import type { Game, Player } from '@/lib/domain/types'
 
+const toHomePlayer = (p: Player): HomePlayer => ({
+  id: p.id,
+  name: p.display_name,
+  avatarSeed: p.linked_user_id ?? p.id,
+  imageUrl: p.avatar_url ?? null,
+  linked: !!p.linked_user_id,
+})
+
+// Home is one group: the one picked last (kept in a cookie), else the one
+// played most recently. Everything below the title belongs to that group.
 export default async function GroupsPage() {
   const supabase = await createClient()
 
-  const [groups, activeGames, summaries, { data: { user } }] = await Promise.all([
+  const [groups, activeGames, summaries, { data: { user } }, cookieStore] = await Promise.all([
     getGroups(supabase).catch(() => []),
     getMyActiveGames(supabase).catch(() => [] as Game[]),
     getGroupSummaries(supabase).catch(() => new Map<string, GroupSummary>()),
     supabase.auth.getUser(),
+    cookies(),
   ])
 
-  const groupNames = new Map(groups.map((g) => [g.id, g.name]))
-  const liveGames: LiveGame[] = activeGames
-    .filter((g) => groupNames.has(g.group_id))
-    .map((g) => ({
-      id: g.id,
-      groupId: g.group_id,
-      groupName: groupNames.get(g.group_id) ?? '',
-      name: g.name,
-      currency: g.currency,
-      createdAt: g.created_at,
-    }))
-
-  const [profile, snapshot] = await Promise.all([
-    user ? getProfile(supabase, user.id).catch(() => null) : null,
-    liveGames[0]
-      ? getLiveGameSnapshot(supabase, liveGames[0].id).catch(() => null)
-      : null,
-  ])
-
+  const profile = user ? await getProfile(supabase, user.id).catch(() => null) : null
   const fullName =
-    profile?.full_name ||
-    (user?.user_metadata?.full_name as string | undefined) ||
-    ''
+    profile?.full_name || (user?.user_metadata?.full_name as string | undefined) || ''
   const firstName = fullName.trim().split(/\s+/)[0] ?? ''
 
-  return (
-    <GroupsClient
-      initialGroups={groups}
-      summaries={Object.fromEntries(summaries)}
-      liveGames={liveGames}
-      liveSnapshot={snapshot}
-      firstName={firstName}
-    />
+  if (groups.length === 0) {
+    return <GroupsClient initialGroups={[]} firstName={firstName} home={null} />
+  }
+
+  const lastPlayed = (id: string) => summaries.get(id)?.lastGameDate ?? ''
+  const ordered = [...groups].sort((a, b) => lastPlayed(b.id).localeCompare(lastPlayed(a.id)))
+  const picked = cookieStore.get(HOME_GROUP_COOKIE)?.value
+  const group = ordered.find((g) => g.id === picked) ?? ordered[0]
+
+  const visible = new Set(groups.map((g) => g.id))
+  const live = activeGames.filter((g) => visible.has(g.group_id))
+  const liveHere = live.find((g) => g.group_id === group.id) ?? null
+  const liveElsewhere = live.find((g) => g.group_id !== group.id) ?? null
+
+  const [players, nights, snapshot, seatedIds] = await Promise.all([
+    getGroupPlayers(supabase, group.id).catch(() => [] as Player[]),
+    getGroupNights(supabase, group.id).catch(() => [] as Night[]),
+    liveHere ? getLiveGameSnapshot(supabase, liveHere.id).catch(() => null) : null,
+    liveHere
+      ? supabase
+          .from('game_players')
+          .select('player_id')
+          .eq('game_id', liveHere.id)
+          .then(({ data }) => (data ?? []).map((r) => r.player_id as string))
+      : Promise.resolve([] as string[]),
+  ])
+
+  // Results can name a one-night player the roster no longer lists.
+  const rosterIds = new Set(players.map((p) => p.id))
+  const missing = Array.from(
+    new Set(nights.flatMap((n) => n.results.map((r) => r.playerId)).filter((id) => !rosterIds.has(id))),
   )
+  const others = missing.length
+    ? await getPlayersByIds(supabase, missing).catch(() => [] as Player[])
+    : []
+
+  // The group table and the hot streak count cash nights; tournaments are
+  // shown in the recent nights but scored apart.
+  const cashNights = nights.filter((n) => n.kind === 'cash')
+
+  const home: HomeData = {
+    group: { id: group.id, name: group.name },
+    chips: ordered.map((g) => ({
+      id: g.id,
+      name: g.name,
+      live: live.some((l) => l.group_id === g.id),
+    })),
+    lastNightDate: summaries.get(group.id)?.lastGameDate ?? null,
+    players: players.map(toHomePlayer),
+    extraPlayers: others.map(toHomePlayer),
+    live: liveHere
+      ? {
+          gameId: liveHere.id,
+          currency: liveHere.currency,
+          createdAt: liveHere.created_at,
+          snapshot,
+          seatedIds,
+        }
+      : null,
+    liveElsewhere: liveElsewhere
+      ? {
+          gameId: liveElsewhere.id,
+          groupId: liveElsewhere.group_id,
+          groupName: groups.find((g) => g.id === liveElsewhere.group_id)?.name ?? '',
+        }
+      : null,
+    board: buildBoard(cashNights),
+    boardNights: cashNights.length,
+    hot: pickHotPlayer(cashNights),
+    recent: nights.slice(0, 6).map(summarizeNight),
+  }
+
+  return <GroupsClient initialGroups={groups} firstName={firstName} home={home} />
 }
