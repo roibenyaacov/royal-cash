@@ -26,7 +26,10 @@ export async function proxy(request: NextRequest) {
 
   const { response, isAuthenticated } = await updateSession(request)
 
-  const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p))
+  // Design previews with made-up data; the page itself 404s in production.
+  const isDevPreview =
+    process.env.NODE_ENV !== 'production' && pathname.startsWith('/dev-preview')
+  const isPublic = isDevPreview || PUBLIC_PATHS.some((p) => pathname.startsWith(p))
 
   if (!isAuthenticated && !isPublic && pathname !== '/') {
     const url = request.nextUrl.clone()

@@ -1,0 +1,87 @@
+import { notFound } from 'next/navigation'
+import { BottomNav } from '@/components/layout/bottom-nav'
+import GroupsClient, { type HomeData } from '@/app/(protected)/groups/groups-client'
+import type { HomePlayer } from '@/components/home/group-stats'
+import { buildBoard, pickHotPlayer, summarizeNight, type Night } from '@/lib/display/home-board'
+
+// Development only: the real group home, filled with made-up data, so the
+// design can be reviewed without signing in. Never served in production.
+// /dev-preview/home?state=idle|live|new&groups=1|2
+
+const names = ['רועי', 'דני', 'אבי', 'יוסי', 'משה', 'עידו', 'גל', 'טל', 'שחר', 'נדב']
+const players: HomePlayer[] = names.map((name, i) => ({
+  id: `p${i}`,
+  name,
+  avatarSeed: `preview-player-${i * 7 + 3}`,
+  imageUrl: null,
+  linked: i % 3 !== 2,
+}))
+
+const n = (gameId: string, date: string, kind: Night['kind'], results: [number, number, number][]): Night => ({
+  gameId,
+  date,
+  kind,
+  results: results.map(([p, net, buyIn]) => ({ playerId: `p${p}`, net, buyIn })),
+})
+
+// Newest first.
+const nights: Night[] = [
+  n('g9', '2026-12-14', 'cash', [[1, 420, 200], [0, 150, 200], [2, -230, 300], [3, -190, 250], [4, -150, 150], [5, 0, 100]]),
+  n('g8', '2026-12-07', 'tournament', [[0, 650, 100], [1, 150, 200], [2, -100, 100], [3, -200, 200], [6, -100, 100]]),
+  n('g7', '2026-11-30', 'cash', [[1, 310, 150], [2, 240, 200], [0, -120, 250], [4, -230, 300], [5, -200, 200]]),
+  n('g6', '2026-11-23', 'cash', [[1, 140, 100], [0, 540, 150], [3, -380, 400], [4, -300, 300]]),
+  n('g5', '2026-11-16', 'cash', [[0, 820, 200], [1, -260, 300], [2, 190, 150], [3, -450, 450], [4, -300, 300]]),
+  n('g4', '2026-11-09', 'cash', [[0, 950, 100], [1, -300, 400], [2, 110, 150], [3, 240, 200], [4, -1000, 1100]]),
+]
+
+export default async function HomePreview({
+  searchParams,
+}: {
+  searchParams: Promise<{ state?: string; groups?: string }>
+}) {
+  if (process.env.NODE_ENV === 'production') notFound()
+  const { state = 'idle', groups = '2' } = await searchParams
+
+  if (state === 'new') {
+    return (
+      <div className="flex flex-col min-h-dvh pb-[68px]">
+        <GroupsClient initialGroups={[]} firstName="רועי" home={null} />
+        <BottomNav />
+      </div>
+    )
+  }
+
+  const cash = nights.filter((x) => x.kind === 'cash')
+  const live = state === 'live'
+  const home: HomeData = {
+    group: { id: 'preview-group', name: 'Poker Night' },
+    chips: [
+      { id: 'preview-group', name: 'Poker Night', live },
+      ...(groups === '2' ? [{ id: 'preview-other', name: 'החבר׳ה מהמילואים', live: false }] : []),
+    ],
+    lastNightDate: '2026-12-14',
+    players,
+    extraPlayers: [],
+    live: live
+      ? {
+          gameId: 'preview-live',
+          currency: 'ILS',
+          createdAt: '2026-12-21T18:05:00.000Z',
+          snapshot: { playerCount: 7, pot: 1250 },
+          seatedIds: ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6'],
+        }
+      : null,
+    liveElsewhere: null,
+    board: buildBoard(cash),
+    boardNights: cash.length,
+    hot: pickHotPlayer(cash),
+    recent: nights.slice(0, 5).map(summarizeNight),
+  }
+
+  return (
+    <div className="flex flex-col min-h-dvh pb-[68px]">
+      <GroupsClient initialGroups={[]} firstName="רועי" home={home} />
+      <BottomNav />
+    </div>
+  )
+}
