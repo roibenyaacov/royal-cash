@@ -150,12 +150,14 @@ AS $$
     SELECT rebuy_until_level FROM public.tournaments WHERE game_id = p_game_id
   ),
   numbered AS (
-    SELECT l.position, l.duration_sec,
+    SELECT l.position, l.kind, l.duration_sec,
            SUM(CASE WHEN l.kind = 'level' THEN 1 ELSE 0 END)
              OVER (ORDER BY l.position) AS level_no
     FROM public.tournament_levels l
     WHERE l.game_id = p_game_id
   )
+  -- Ends with the N-th play level itself, so a break right after it is
+  -- already closed (re-entry closes as the break starts).
   SELECT CASE
     WHEN (SELECT rebuy_until_level FROM t) IS NULL THEN NULL
     ELSE COALESCE((
@@ -163,7 +165,8 @@ AS $$
       FROM numbered n
       WHERE n.position <= (
         SELECT MAX(n2.position) FROM numbered n2
-        WHERE n2.level_no = (SELECT rebuy_until_level FROM t)
+        WHERE n2.kind = 'level'
+          AND n2.level_no = (SELECT rebuy_until_level FROM t)
       )
     ), 9223372036854775807)
   END;
