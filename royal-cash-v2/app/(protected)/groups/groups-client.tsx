@@ -16,7 +16,7 @@ import { createGroupAction } from '@/app/actions/groups'
 import { generateGroupInviteLink } from '@/app/actions/invites'
 import { getGroupInviteUrl } from '@/lib/site-url'
 import { GroupChips, rememberHomeGroup, type HomeGroupChip } from '@/components/home/group-chips'
-import { HomeActions } from '@/components/home/home-actions'
+import { HomeActions, ParallelStart } from '@/components/home/home-actions'
 import { LiveHero } from '@/components/home/live-hero'
 import {
   GroupBoard,
@@ -38,15 +38,18 @@ export type HomeData = {
   players: HomePlayer[]
   /** One-night players who appear in results but not in the roster. */
   extraPlayers: HomePlayer[]
+  /** Every table open in this group now, oldest first. */
   live: {
     gameId: string
+    kind: 'cash' | 'tournament'
     currency: Currency
     createdAt: string
     snapshot: LiveGameSnapshot | null
     seatedIds: string[]
-  } | null
+  }[]
   liveElsewhere: { gameId: string; groupId: string; groupName: string } | null
-  board: BoardRow[]
+  /** Null when the group keeps its table off the home (a group setting). */
+  board: BoardRow[] | null
   boardNights: number
   hot: HotPlayer | null
   recent: NightSummary[]
@@ -89,6 +92,7 @@ export default function GroupsClient({
   const [saving, setSaving] = useState(false)
   const [newBuyIn, setNewBuyIn] = useState('50')
   const [membersCanRemove, setMembersCanRemove] = useState(true)
+  const [showGroupTable, setShowGroupTable] = useState(false)
   const parsedBuyIn = parseInt(newBuyIn, 10)
   const buyInValid = Number.isInteger(parsedBuyIn) && parsedBuyIn > 0
 
@@ -99,6 +103,7 @@ export default function GroupsClient({
       const group = await createGroupAction(newGroupName.trim(), {
         defaultBuyIn: parsedBuyIn,
         membersCanRemovePlayers: membersCanRemove,
+        showGroupTable,
       })
       // The new group becomes home.
       rememberHomeGroup(group.id)
@@ -161,6 +166,12 @@ export default function GroupsClient({
           label={t.groups.membersCanRemove}
           hint={t.groups.membersCanRemoveHint}
         />
+        <Toggle
+          checked={showGroupTable}
+          onChange={setShowGroupTable}
+          label={t.groups.showGroupTable}
+          hint={t.groups.showGroupTableHint}
+        />
         <Button fullWidth onClick={handleCreate} disabled={!newGroupName.trim() || !buyInValid || saving}>
           {saving ? t.common.loading : t.groups.createGroup}
         </Button>
@@ -194,7 +205,7 @@ export default function GroupsClient({
             </div>
           </Reveal>
           <Reveal index={1}>
-            <h1 className="text-[26px] font-extrabold tracking-tight text-text-primary">
+            <h1 className="text-2xl font-bold text-text-primary">
               {firstName ? t.home.welcomeName.replace('{name}', firstName) : t.home.welcome}
             </h1>
             <p className="text-[15px] text-text-secondary mt-2 leading-relaxed">{t.home.welcomeBody}</p>
@@ -203,12 +214,12 @@ export default function GroupsClient({
             {steps.map(([title, hint], idx) => (
               <Reveal key={idx} index={2 + idx}>
                 <div className="flex items-center gap-3 rounded-2xl bg-surface border border-border px-3.5 py-3">
-                  <span className="w-7 h-7 rounded-full bg-accent/15 text-accent text-[13px] font-extrabold flex items-center justify-center shrink-0">
+                  <span className="w-7 h-7 rounded-full bg-accent/15 text-accent text-sm font-bold flex items-center justify-center shrink-0">
                     {idx + 1}
                   </span>
                   <span>
-                    <span className="block text-[14px] text-text-primary">{title}</span>
-                    <span className="block text-[12px] text-text-muted">{hint}</span>
+                    <span className="block text-sm text-text-primary">{title}</span>
+                    <span className="block text-xs text-text-muted">{hint}</span>
                   </span>
                 </div>
               </Reveal>
@@ -218,7 +229,7 @@ export default function GroupsClient({
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              className="h-[52px] rounded-xl text-[16px] font-extrabold text-[#1b1407] active:opacity-85"
+              className="h-[52px] rounded-xl text-base font-bold text-black active:opacity-85"
               style={{ background: GOLD }}
             >
               {t.groups.createGroup}
@@ -233,9 +244,15 @@ export default function GroupsClient({
 
   // ----- the group home -----
   const { group, live } = home
-  const seated = live
-    ? live.seatedIds.map((id) => byId.get(id)).filter((p): p is HomePlayer => !!p)
-    : []
+  const seatedFor = (ids: string[]) =>
+    ids.map((id) => byId.get(id)).filter((p): p is HomePlayer => !!p).map((p) => ({
+      id: p.id,
+      avatarSeed: p.avatarSeed,
+      imageUrl: p.imageUrl,
+      name: p.name,
+    }))
+  const canOpen = home.players.length >= 2
+  const missingKinds = (['cash', 'tournament'] as const).filter((k) => !live.some((g) => g.kind === k))
   let step = 0
 
   return (
@@ -243,10 +260,10 @@ export default function GroupsClient({
       <main className="flex-1 px-4 pt-3 pb-8 flex flex-col gap-6">
         <div className="flex flex-col gap-3.5">
           <Reveal index={step++} className="px-1">
-            <h1 className="text-[30px] font-extrabold tracking-tight leading-[1.1] text-text-primary truncate">
+            <h1 className="text-2xl font-bold text-text-primary truncate">
               {group.name}
             </h1>
-            <p className="text-[14px] text-text-secondary mt-1 min-h-[21px]">
+            <p className="text-sm text-text-secondary mt-1 min-h-[21px]">
               {now && (
                 <>
                   {t.groups[greetingKey(now.getHours())]}
@@ -264,7 +281,7 @@ export default function GroupsClient({
             <Reveal index={step++}>
               <Link
                 href={`/groups/${home.liveElsewhere.groupId}/games/${home.liveElsewhere.gameId}`}
-                className="flex items-center gap-2.5 rounded-xl border border-positive/25 bg-positive/[0.07] px-3.5 py-2.5 text-[13px] text-text-primary active:bg-positive/10"
+                className="flex items-center gap-2.5 rounded-xl border border-positive/25 bg-positive/[0.07] px-3.5 py-2.5 text-sm text-text-primary active:bg-positive/10"
               >
                 <span className="home-ping w-[7px] h-[7px] rounded-full bg-positive shrink-0" />
                 <span className="truncate">{t.home.liveIn.replace('{group}', home.liveElsewhere.groupName)}</span>
@@ -273,20 +290,28 @@ export default function GroupsClient({
             </Reveal>
           )}
 
-          <Reveal index={step++}>
-            {live ? (
-              <LiveHero
-                gameId={live.gameId}
-                groupId={group.id}
-                currency={live.currency}
-                createdAt={live.createdAt}
-                initialSnapshot={live.snapshot}
-                seated={seated.map((p) => ({ id: p.id, avatarSeed: p.avatarSeed, imageUrl: p.imageUrl, name: p.name }))}
-              />
-            ) : (
-              <HomeActions groupId={group.id} canOpen={home.players.length >= 2} />
-            )}
-          </Reveal>
+          {live.length === 0 ? (
+            <Reveal index={step++}>
+              <HomeActions groupId={group.id} canOpen={canOpen} />
+            </Reveal>
+          ) : (
+            <Reveal index={step++} className="flex flex-col gap-2.5">
+              {live.map((g) => (
+                <LiveHero
+                  key={g.gameId}
+                  gameId={g.gameId}
+                  groupId={group.id}
+                  kind={g.kind}
+                  currency={g.currency}
+                  createdAt={g.createdAt}
+                  initialSnapshot={g.snapshot}
+                  seated={seatedFor(g.seatedIds)}
+                  compact={live.length > 1}
+                />
+              ))}
+              <ParallelStart groupId={group.id} kinds={missingKinds} canOpen={canOpen} />
+            </Reveal>
+          )}
         </div>
 
         {home.hot && (
@@ -295,15 +320,17 @@ export default function GroupsClient({
           </Reveal>
         )}
 
-        <Reveal index={step++}>
-          <GroupBoard
-            rows={home.board}
-            players={byId}
-            currency="ILS"
-            nights={home.boardNights}
-            historyHref={`/groups/${group.id}`}
-          />
-        </Reveal>
+        {home.board && (
+          <Reveal index={step++}>
+            <GroupBoard
+              rows={home.board}
+              players={byId}
+              currency="ILS"
+              nights={home.boardNights}
+              historyHref={`/groups/${group.id}`}
+            />
+          </Reveal>
+        )}
 
         {home.recent.length > 0 && (
           <Reveal index={step++}>

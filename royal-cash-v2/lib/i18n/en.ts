@@ -26,6 +26,8 @@ export const en = {
     defaultBuyIn: "Buy-in",
     defaultBuyInHint: "Every new table starts with this amount. You can still change it per game.",
     membersCanRemove: "Any member can remove players",
+    showGroupTable: 'Group table on the home screen',
+    showGroupTableHint: 'Who is up and who is down over the last 12 nights. You can change it any time in settings.',
     membersCanRemoveHint: "Off = only the group owner can remove players",
     ownerOnlyHint: "Only the group owner can rename the group or change who may remove players",
     saved: "Saved",
@@ -561,6 +563,9 @@ export const en = {
     welcomeStep2Hint: 'One link on WhatsApp',
     welcomeStep3: 'Open a table or a tournament',
     welcomeStep3Hint: 'The app keeps count',
+    parallelCash: 'Open a cash table too',
+    parallelTournament: 'Open a tournament too',
+    parallelHint: 'Side by side, the one running keeps going',
     joinByLink: 'Join with a link',
   },
   currency: {

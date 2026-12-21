@@ -7,6 +7,7 @@ import {
   createGroup as dbCreateGroup,
   archiveGroup as dbArchiveGroup,
   updateGroupSettings as dbUpdateGroupSettings,
+  setGroupShowTable,
   type UpdateGroupSettingsError,
 } from '@/lib/db/groups'
 import { createPlayer } from '@/lib/db/players'
@@ -16,7 +17,7 @@ const MAX_GROUP_NAME_LENGTH = 80
 
 export async function createGroupAction(
   name: string,
-  settings?: { defaultBuyIn: number; membersCanRemovePlayers: boolean },
+  settings?: { defaultBuyIn: number; membersCanRemovePlayers: boolean; showGroupTable?: boolean },
 ): Promise<Group> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -35,7 +36,21 @@ export async function createGroupAction(
     throw new Error('Invalid default buy-in')
   }
 
-  const group = await dbCreateGroup(supabase, trimmed, user.id, settings)
+  const group = await dbCreateGroup(
+    supabase,
+    trimmed,
+    user.id,
+    settings && {
+      defaultBuyIn: settings.defaultBuyIn,
+      membersCanRemovePlayers: settings.membersCanRemovePlayers,
+    },
+  )
+  if (settings?.showGroupTable) {
+    // A separate call: the group is made either way, and the table can be
+    // turned on later from the settings if this one fails.
+    const shown = await setGroupShowTable(supabase, group.id, true)
+    if (shown.success) group.show_group_table = true
+  }
 
   const { data: profile } = await supabase
     .from('profiles')
@@ -86,6 +101,7 @@ export async function updateGroupSettingsAction(
     name?: string
     defaultBuyIn?: number
     membersCanRemovePlayers?: boolean
+    showGroupTable?: boolean
   },
 ): Promise<{ success: true } | { success: false; error: UpdateGroupSettingsError }> {
   const supabase = await createClient()
@@ -106,7 +122,14 @@ export async function updateGroupSettingsAction(
     patch = { ...patch, name: trimmed }
   }
 
-  const result = await dbUpdateGroupSettings(supabase, groupId, patch)
+  const { showGroupTable, ...rest } = patch
+  if (showGroupTable !== undefined) {
+    const shown = await setGroupShowTable(supabase, groupId, showGroupTable)
+    if (!shown.success) return shown
+  }
+  const result = Object.keys(rest).length
+    ? await dbUpdateGroupSettings(supabase, groupId, rest)
+    : ({ success: true } as const)
   if (result.success) {
     revalidatePath('/groups')
     revalidatePath(`/groups/${groupId}`)

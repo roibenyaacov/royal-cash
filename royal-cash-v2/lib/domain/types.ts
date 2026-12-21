@@ -19,6 +19,8 @@ export type Group = {
   default_buy_in?: number
   /** Any member, not just the owner, may remove roster players (migration 035). */
   members_can_remove_players?: boolean
+  /** The home shows the group's table of who is up and down (migration 040). */
+  show_group_table?: boolean
   created_at: string
   updated_at: string
 }
@@ -62,6 +64,8 @@ export type Game = {
   currency: Currency
   status: GameStatus
   management_mode: ManagementMode
+  /** 'tournament' since migration 039; older rows read as cash. */
+  kind?: 'cash' | 'tournament'
   /** Null once the account that created it was deleted. */
   created_by: string | null
   created_at: string

@@ -8,27 +8,32 @@ import { useGameRealtime } from '@/hooks/use-game-realtime'
 import { getLiveGameSnapshot, type LiveGameSnapshot } from '@/lib/db/home'
 import { PlayerAvatar } from '@/components/games/player-avatar'
 import type { Currency } from '@/lib/domain/types'
-import { CardsIcon, GOLD, money, useCountUp } from './home-bits'
+import { CardsIcon, Chevron, GOLD, TrophyIcon, money, useCountUp } from './home-bits'
 
 export type HeroPlayer = { id: string; avatarSeed: string; imageUrl: string | null; name: string }
 
 // A table is open in this group: it takes the top of the screen. The pot
 // counts up on arrival and then follows every buy-in live, on the same
-// realtime channel as the table itself.
+// realtime channel as the table itself. When a cash table and a tournament
+// run side by side, each gets a compact card instead of one taking the top.
 export function LiveHero({
   gameId,
   groupId,
+  kind,
   currency,
   createdAt,
   initialSnapshot,
   seated,
+  compact = false,
 }: {
   gameId: string
   groupId: string
+  kind: 'cash' | 'tournament'
   currency: Currency
   createdAt: string
   initialSnapshot: LiveGameSnapshot | null
   seated: HeroPlayer[]
+  compact?: boolean
 }) {
   const { t } = useLocale()
   const [snapshot, setSnapshot] = useState(initialSnapshot)
@@ -47,10 +52,60 @@ export function LiveHero({
   const symbol = t.currency[currency] ?? '₪'
   const shown = seated.slice(0, 6)
   const extra = (snapshot?.playerCount ?? seated.length) - shown.length
+  const count = snapshot?.playerCount ?? seated.length
+  const href = `/groups/${groupId}/games/${gameId}`
+  const label = (
+    <span className="flex items-center gap-1.5 text-sm text-text-secondary">
+      {kind === 'tournament' ? (
+        <TrophyIcon className="w-4 h-4 text-accent" />
+      ) : (
+        <CardsIcon className="w-4 h-4 text-accent" />
+      )}
+      {kind === 'tournament' ? t.home.tournament : t.home.cashTable}
+    </span>
+  )
+  const livePill = (
+    <span className="flex items-center gap-1.5 text-xs font-semibold text-positive bg-positive/10 px-2.5 py-1 rounded-full">
+      <span className="home-ping w-[7px] h-[7px] rounded-full bg-positive" />
+      {t.home.live}
+    </span>
+  )
+
+  if (compact) {
+    return (
+      <Link
+        href={href}
+        className="flex items-center gap-3 rounded-xl border border-accent/45 px-4 py-3.5 active:scale-[0.99] transition-transform"
+        style={{ background: 'radial-gradient(120% 120% at 100% 0%, rgba(201,168,76,0.14) 0%, rgba(26,26,26,1) 60%)' }}
+      >
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            {label}
+            {livePill}
+          </div>
+          <p className="text-xs text-text-muted mt-1.5">
+            {count} {t.home.players}
+            {openedAt && ` · ${t.home.openedAt.replace('{time}', openedAt)}`}
+          </p>
+        </div>
+        <div className="text-end shrink-0">
+          <p className="text-[11px] text-text-muted">{t.home.pot}</p>
+          <p
+            dir="ltr"
+            className="text-xl font-bold tabular-nums bg-clip-text text-transparent"
+            style={{ backgroundImage: GOLD }}
+          >
+            {money(pot, symbol)}
+          </p>
+        </div>
+        <Chevron className="text-accent shrink-0" />
+      </Link>
+    )
+  }
 
   return (
     <Link
-      href={`/groups/${groupId}/games/${gameId}`}
+      href={href}
       className="block relative overflow-hidden rounded-[20px] border border-accent/55 p-[18px] active:scale-[0.99] transition-transform"
       style={{
         background:
@@ -58,28 +113,22 @@ export function LiveHero({
       }}
     >
       <div className="flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-[13px] text-text-secondary">
-          <CardsIcon className="w-4 h-4 text-accent" />
-          {t.home.cashTable}
-        </span>
-        <span className="flex items-center gap-1.5 text-[12px] font-semibold text-positive bg-positive/10 px-2.5 py-1 rounded-full">
-          <span className="home-ping w-[7px] h-[7px] rounded-full bg-positive" />
-          {t.home.live}
-        </span>
+        {label}
+        {livePill}
       </div>
 
-      <p className="text-center text-[12px] text-text-secondary mt-3.5">{t.home.pot}</p>
+      <p className="text-center text-xs text-text-secondary mt-3.5">{t.home.pot}</p>
       <p
         dir="ltr"
-        className="text-center text-[46px] font-extrabold tracking-tight leading-[1.15] tabular-nums bg-clip-text text-transparent"
+        className="text-center text-4xl font-bold leading-tight tabular-nums bg-clip-text text-transparent"
         style={{ backgroundImage: GOLD }}
       >
         {money(pot, symbol)}
       </p>
 
-      <p className="flex justify-center gap-2 text-[13px] text-text-secondary mt-1">
+      <p className="flex justify-center gap-2 text-sm text-text-secondary mt-1">
         <span>
-          <b className="text-text-primary font-semibold tabular-nums">{snapshot?.playerCount ?? seated.length}</b>{' '}
+          <b className="text-text-primary font-semibold tabular-nums">{count}</b>{' '}
           {t.home.players}
         </span>
         {openedAt && (
@@ -97,12 +146,12 @@ export function LiveHero({
               <PlayerAvatar playerId={p.avatarSeed} imageUrl={p.imageUrl} name={p.name} size={30} />
             </span>
           ))}
-          {extra > 0 && <span className="ms-1.5 text-[12px] text-text-muted">+{extra}</span>}
+          {extra > 0 && <span className="ms-1.5 text-xs text-text-muted">+{extra}</span>}
         </div>
       )}
 
       <span
-        className="mt-4 h-[50px] rounded-xl flex items-center justify-center gap-2 text-[15px] font-extrabold text-[#1b1407]"
+        className="mt-4 h-[50px] rounded-xl flex items-center justify-center gap-2 text-[15px] font-bold text-black"
         style={{ background: GOLD }}
       >
         {t.home.backToTable}

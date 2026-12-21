@@ -52,8 +52,8 @@ export function HotPlayerCard({
           <span className="home-flame absolute -bottom-1 -start-1 text-[20px]" aria-hidden>🔥</span>
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[18px] font-extrabold text-text-primary truncate">{player?.name ?? '—'}</p>
-          <p className="text-[13px] text-text-secondary truncate">
+          <p className="text-[17px] font-semibold text-text-primary truncate">{player?.name ?? '—'}</p>
+          <p className="text-sm text-text-secondary truncate">
             {hot.streak >= 2 ? t.home.streak.replace('{n}', String(hot.streak)) : t.home.upLately}
           </p>
           <div className="mt-1.5">
@@ -61,7 +61,7 @@ export function HotPlayerCard({
           </div>
         </div>
         <div className="text-end shrink-0">
-          <p dir="ltr" className="text-[20px] font-extrabold text-positive tabular-nums">
+          <p dir="ltr" className="text-lg font-bold text-positive tabular-nums">
             {money(hot.net, symbol, true)}
           </p>
           <p className="text-[11px] text-text-muted">{t.home.lastThree}</p>
@@ -100,7 +100,7 @@ export function GroupBoard({
           </>
         }
         action={
-          <Link href={historyHref} className="text-[13px] text-accent">
+          <Link href={historyHref} className="text-sm text-accent">
             {t.home.history}
           </Link>
         }
@@ -119,7 +119,7 @@ export function GroupBoard({
                 className={`flex items-center gap-3 px-4 py-2.5 ${i ? 'border-t border-border' : ''}`}
                 style={i === 0 ? { background: 'linear-gradient(270deg, rgba(201,168,76,0.09), transparent)' } : undefined}
               >
-                <span className={`w-4 text-center text-[14px] font-bold tabular-nums ${i === 0 ? 'text-accent' : 'text-text-muted'}`}>
+                <span className={`w-4 text-center text-sm font-bold tabular-nums ${i === 0 ? 'text-accent' : 'text-text-muted'}`}>
                   {i + 1}
                 </span>
                 <span className="relative shrink-0">
@@ -131,7 +131,7 @@ export function GroupBoard({
                   <Avatar p={p} size={38} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-semibold text-text-primary truncate flex items-center gap-1.5">
+                  <p className="text-[15px] font-medium text-text-primary truncate flex items-center gap-1.5">
                     <span className="truncate">{p?.name ?? '—'}</span>
                     {r.streak >= 2 && (
                       <span className="shrink-0 text-[11px] font-bold text-orange-400 bg-orange-400/12 px-1.5 py-px rounded-full">
@@ -188,7 +188,7 @@ export function RecentNights({
               href={`/groups/${groupId}/games/${n.gameId}/results`}
               className="snap-start shrink-0 w-[200px] rounded-2xl bg-surface border border-border p-3.5 active:bg-surface-elevated transition-colors"
             >
-              <div className="flex items-center justify-between text-[12px] text-text-muted">
+              <div className="flex items-center justify-between text-xs text-text-muted">
                 <span className="tabular-nums">{date}</span>
                 <span
                   className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
@@ -201,17 +201,17 @@ export function RecentNights({
               <div className="flex items-center gap-2.5 mt-3">
                 <Avatar p={w} size={36} />
                 <div className="min-w-0">
-                  <p className="text-[15px] font-bold text-text-primary truncate">
+                  <p className="text-[15px] font-medium text-text-primary truncate">
                     {w ? `🏆 ${w.name}` : t.home.noWinner}
                   </p>
                   {n.winnerNet > 0 && (
-                    <p dir="ltr" className="text-[13px] font-bold text-positive tabular-nums text-end">
+                    <p dir="ltr" className="text-sm font-bold text-positive tabular-nums text-end">
                       {money(n.winnerNet, symbol, true)}
                     </p>
                   )}
                 </div>
               </div>
-              <p className="text-[12px] text-text-muted mt-2.5 pt-2.5 border-t border-border">
+              <p className="text-xs text-text-muted mt-2.5 pt-2.5 border-t border-border">
                 {t.home.pot} <span dir="ltr" className="tabular-nums">{money(n.pot, symbol)}</span> · {n.players}{' '}
                 {n.kind === 'tournament' ? t.home.entries : t.home.players}
               </p>
@@ -241,7 +241,7 @@ export function PlayersStrip({
       <SectionTitle
         title={t.home.roster}
         action={
-          <Link href={manageHref} className="text-[13px] text-accent">
+          <Link href={manageHref} className="text-sm text-accent">
             {t.home.manage}
           </Link>
         }
@@ -251,7 +251,7 @@ export function PlayersStrip({
           <span className="w-[52px] h-[52px] rounded-full border-[1.5px] border-dashed border-accent/60 text-accent flex items-center justify-center text-2xl leading-none">
             +
           </span>
-          <span className="text-[12px] text-text-secondary">{t.home.invite}</span>
+          <span className="text-xs text-text-secondary">{t.home.invite}</span>
         </button>
         {players.map((p) => (
           <Link key={p.id} href={manageHref} className="shrink-0 w-14 flex flex-col items-center gap-1.5">
@@ -261,7 +261,7 @@ export function PlayersStrip({
                 <span className="absolute bottom-0 start-0 w-3 h-3 rounded-full bg-positive ring-2 ring-bg" />
               )}
             </span>
-            <span className="text-[12px] text-text-secondary truncate max-w-full">{p.name}</span>
+            <span className="text-xs text-text-secondary truncate max-w-full">{p.name}</span>
           </Link>
         ))}
       </div>

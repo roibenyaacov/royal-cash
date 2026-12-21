@@ -85,6 +85,22 @@ export async function updateGroupSettings(
   return { success: false, error: result?.error ?? 'unknown' }
 }
 
+/** Owner only. Fails until migration 040 is applied. */
+export async function setGroupShowTable(
+  supabase: SupabaseClient,
+  groupId: string,
+  show: boolean,
+): Promise<{ success: true } | { success: false; error: UpdateGroupSettingsError }> {
+  const { data, error } = await supabase.rpc('set_group_show_table', {
+    p_group_id: groupId,
+    p_show: show,
+  })
+  if (error) return { success: false, error: 'unknown' }
+  const result = data as { success?: boolean; error?: UpdateGroupSettingsError } | null
+  if (result?.success) return { success: true }
+  return { success: false, error: result?.error ?? 'unknown' }
+}
+
 export async function createGroup(
   supabase: SupabaseClient,
   name: string,

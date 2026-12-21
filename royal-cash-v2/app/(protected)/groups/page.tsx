@@ -53,20 +53,35 @@ export default async function GroupsPage() {
 
   const visible = new Set(groups.map((g) => g.id))
   const live = activeGames.filter((g) => visible.has(g.group_id))
-  const liveHere = live.find((g) => g.group_id === group.id) ?? null
+  // A group can run a cash table and a tournament side by side; oldest first.
+  const liveHere = live
+    .filter((g) => g.group_id === group.id)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
   const liveElsewhere = live.find((g) => g.group_id !== group.id) ?? null
 
-  const [players, nights, snapshot, seatedIds] = await Promise.all([
+  const [players, nights, liveDetails] = await Promise.all([
     getGroupPlayers(supabase, group.id).catch(() => [] as Player[]),
     getGroupNights(supabase, group.id).catch(() => [] as Night[]),
-    liveHere ? getLiveGameSnapshot(supabase, liveHere.id).catch(() => null) : null,
-    liveHere
-      ? supabase
-          .from('game_players')
-          .select('player_id')
-          .eq('game_id', liveHere.id)
-          .then(({ data }) => (data ?? []).map((r) => r.player_id as string))
-      : Promise.resolve([] as string[]),
+    Promise.all(
+      liveHere.map(async (g) => {
+        const [snapshot, seatedIds] = await Promise.all([
+          getLiveGameSnapshot(supabase, g.id).catch(() => null),
+          supabase
+            .from('game_players')
+            .select('player_id')
+            .eq('game_id', g.id)
+            .then(({ data }) => (data ?? []).map((r) => r.player_id as string)),
+        ])
+        return {
+          gameId: g.id,
+          kind: g.kind ?? 'cash',
+          currency: g.currency,
+          createdAt: g.created_at,
+          snapshot,
+          seatedIds,
+        }
+      }),
+    ),
   ])
 
   // Results can name a one-night player the roster no longer lists.
@@ -82,6 +97,8 @@ export default async function GroupsPage() {
   // shown in the recent nights but scored apart.
   const cashNights = nights.filter((n) => n.kind === 'cash')
 
+  const showTable = group.show_group_table ?? false
+
   const home: HomeData = {
     group: { id: group.id, name: group.name },
     chips: ordered.map((g) => ({
@@ -92,15 +109,7 @@ export default async function GroupsPage() {
     lastNightDate: summaries.get(group.id)?.lastGameDate ?? null,
     players: players.map(toHomePlayer),
     extraPlayers: others.map(toHomePlayer),
-    live: liveHere
-      ? {
-          gameId: liveHere.id,
-          currency: liveHere.currency,
-          createdAt: liveHere.created_at,
-          snapshot,
-          seatedIds,
-        }
-      : null,
+    live: liveDetails,
     liveElsewhere: liveElsewhere
       ? {
           gameId: liveElsewhere.id,
@@ -108,7 +117,7 @@ export default async function GroupsPage() {
           groupName: groups.find((g) => g.id === liveElsewhere.group_id)?.name ?? '',
         }
       : null,
-    board: buildBoard(cashNights),
+    board: showTable ? buildBoard(cashNights) : null,
     boardNights: cashNights.length,
     hot: pickHotPlayer(cashNights),
     recent: nights.slice(0, 6).map(summarizeNight),

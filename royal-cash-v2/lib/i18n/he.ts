@@ -24,6 +24,8 @@ export const he = {
     defaultBuyIn: "סכום כניסה",
     defaultBuyInHint: "כל שולחן חדש ייפתח עם הסכום הזה. אפשר לשנות בכל משחק.",
     membersCanRemove: "כל חברי החבורה יכולים להסיר שחקנים",
+    showGroupTable: 'טבלת החבורה במסך הבית',
+    showGroupTableHint: 'מי ברווח ומי בהפסד ב-12 הערבים האחרונים. אפשר לשנות בכל רגע בהגדרות.',
     membersCanRemoveHint: "כבוי = רק מנהל החבורה יכול להסיר שחקנים",
     ownerOnlyHint: "שם החבורה והרשאת ההסרה ניתנים לשינוי רק על ידי מנהל החבורה",
     saved: "נשמר",
@@ -554,6 +556,9 @@ export const he = {
     welcomeStep2Hint: 'קישור אחד בוואטסאפ',
     welcomeStep3: 'פותחים שולחן או טורניר',
     welcomeStep3Hint: 'והאפליקציה סופרת הכל',
+    parallelCash: 'לפתוח גם שולחן קאש',
+    parallelTournament: 'לפתוח גם טורניר',
+    parallelHint: 'במקביל, מה שפתוח ממשיך לרוץ',
     joinByLink: 'הצטרפות בקישור',
   },
   currency: {

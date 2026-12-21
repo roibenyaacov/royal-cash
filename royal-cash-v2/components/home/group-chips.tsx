@@ -45,7 +45,7 @@ export function GroupChips({
             key={g.id}
             type="button"
             onClick={() => select(g.id)}
-            className={`shrink-0 h-9 px-3.5 rounded-full flex items-center gap-1.5 text-[14px] font-semibold border transition-colors ${
+            className={`shrink-0 h-9 px-3.5 rounded-full flex items-center gap-1.5 text-sm font-semibold border transition-colors ${
               on
                 ? 'bg-accent/15 border-accent/60 text-accent'
                 : 'bg-surface border-border text-text-secondary active:bg-surface-elevated'
@@ -59,7 +59,7 @@ export function GroupChips({
       <button
         type="button"
         onClick={onAdd}
-        className="shrink-0 h-9 px-3.5 rounded-full flex items-center gap-1 text-[14px] font-semibold border border-dashed border-accent/45 text-accent active:bg-accent/10"
+        className="shrink-0 h-9 px-3.5 rounded-full flex items-center gap-1 text-sm font-semibold border border-dashed border-accent/45 text-accent active:bg-accent/10"
       >
         <PlusGlyph className="w-3.5 h-3.5" />
         {t.home.addGroup}

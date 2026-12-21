@@ -35,10 +35,12 @@ function SettingsContent({
 }: Omit<Props, 'open'>) {
   const currentBuyIn = group.default_buy_in ?? FALLBACK_GROUP_BUY_IN
   const currentCanRemove = group.members_can_remove_players ?? true
+  const currentShowTable = group.show_group_table ?? false
 
   const [name, setName] = useState(group.name)
   const [buyIn, setBuyIn] = useState(String(currentBuyIn))
   const [canRemove, setCanRemove] = useState(currentCanRemove)
+  const [showTable, setShowTable] = useState(currentShowTable)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -54,11 +56,15 @@ function SettingsContent({
       name?: string
       defaultBuyIn?: number
       membersCanRemovePlayers?: boolean
+      showGroupTable?: boolean
     } = {}
     if (parsedBuyIn !== currentBuyIn) patch.defaultBuyIn = parsedBuyIn
     if (isOwner && trimmedName !== group.name) patch.name = trimmedName
     if (isOwner && canRemove !== currentCanRemove) {
       patch.membersCanRemovePlayers = canRemove
+    }
+    if (isOwner && showTable !== currentShowTable) {
+      patch.showGroupTable = showTable
     }
     if (Object.keys(patch).length === 0) {
       onClose()
@@ -79,6 +85,7 @@ function SettingsContent({
         default_buy_in: patch.defaultBuyIn ?? currentBuyIn,
         members_can_remove_players:
           patch.membersCanRemovePlayers ?? currentCanRemove,
+        show_group_table: patch.showGroupTable ?? currentShowTable,
       })
       onClose()
     } catch {
@@ -114,6 +121,14 @@ function SettingsContent({
         disabled={!isOwner}
         label={t.groups.membersCanRemove}
         hint={t.groups.membersCanRemoveHint}
+      />
+
+      <Toggle
+        checked={showTable}
+        onChange={setShowTable}
+        disabled={!isOwner}
+        label={t.groups.showGroupTable}
+        hint={t.groups.showGroupTableHint}
       />
 
       {!isOwner && (

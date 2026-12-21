@@ -29,7 +29,7 @@ export function Reveal({
 export function SectionTitle({ title, action }: { title: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between px-1 mb-2.5">
-      <h2 className="text-[13px] font-semibold text-text-secondary tracking-wide">{title}</h2>
+      <h2 className="text-xs font-semibold text-text-muted uppercase tracking-wider">{title}</h2>
       {action}
     </div>
   )

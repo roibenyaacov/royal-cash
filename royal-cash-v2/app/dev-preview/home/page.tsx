@@ -6,7 +6,7 @@ import { buildBoard, pickHotPlayer, summarizeNight, type Night } from '@/lib/dis
 
 // Development only: the real group home, filled with made-up data, so the
 // design can be reviewed without signing in. Never served in production.
-// /dev-preview/home?state=idle|live|new&groups=1|2
+// /dev-preview/home?state=idle|live|both|new&groups=1|2&table=1
 
 const names = ['רועי', 'דני', 'אבי', 'יוסי', 'משה', 'עידו', 'גל', 'טל', 'שחר', 'נדב']
 const players: HomePlayer[] = names.map((name, i) => ({
@@ -37,10 +37,10 @@ const nights: Night[] = [
 export default async function HomePreview({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string; groups?: string }>
+  searchParams: Promise<{ state?: string; groups?: string; table?: string }>
 }) {
   if (process.env.NODE_ENV === 'production') notFound()
-  const { state = 'idle', groups = '2' } = await searchParams
+  const { state = 'idle', groups = '2', table = '0' } = await searchParams
 
   if (state === 'new') {
     return (
@@ -52,7 +52,7 @@ export default async function HomePreview({
   }
 
   const cash = nights.filter((x) => x.kind === 'cash')
-  const live = state === 'live'
+  const live = state === 'live' || state === 'both'
   const home: HomeData = {
     group: { id: 'preview-group', name: 'Poker Night' },
     chips: [
@@ -62,17 +62,30 @@ export default async function HomePreview({
     lastNightDate: '2026-12-14',
     players,
     extraPlayers: [],
-    live: live
-      ? {
-          gameId: 'preview-live',
-          currency: 'ILS',
-          createdAt: '2026-12-21T18:05:00.000Z',
-          snapshot: { playerCount: 7, pot: 1250 },
-          seatedIds: ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6'],
-        }
-      : null,
+    live: [
+      ...(live
+        ? [{
+            gameId: 'preview-live',
+            kind: 'cash' as const,
+            currency: 'ILS' as const,
+            createdAt: '2026-12-21T18:05:00.000Z',
+            snapshot: { playerCount: 7, pot: 1250 },
+            seatedIds: ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6'],
+          }]
+        : []),
+      ...(state === 'both'
+        ? [{
+            gameId: 'preview-tour',
+            kind: 'tournament' as const,
+            currency: 'ILS' as const,
+            createdAt: '2026-12-21T18:40:00.000Z',
+            snapshot: { playerCount: 9, pot: 900 },
+            seatedIds: ['p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9'],
+          }]
+        : []),
+    ],
     liveElsewhere: null,
-    board: buildBoard(cash),
+    board: table === '1' ? buildBoard(cash) : null,
     boardNights: cash.length,
     hot: pickHotPlayer(cash),
     recent: nights.slice(0, 5).map(summarizeNight),
