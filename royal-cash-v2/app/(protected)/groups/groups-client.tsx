@@ -55,23 +55,6 @@ export type HomeData = {
   recent: NightSummary[]
 }
 
-function lastNightLabel(date: string | null, now: Date): string {
-  if (!date) return t.home.noNightsYet
-  const then = new Date(`${date}T12:00:00`)
-  const days = Math.round(
-    (new Date(now.toDateString()).getTime() - new Date(then.toDateString()).getTime()) / 86_400_000,
-  )
-  const when =
-    days <= 0
-      ? t.home.today
-      : days === 1
-        ? t.home.yesterday
-        : days < 14
-          ? t.home.daysAgo.replace('{n}', String(days))
-          : t.home.weeksAgo.replace('{n}', String(Math.round(days / 7)))
-  return t.home.lastNight.replace('{when}', when)
-}
-
 export default function GroupsClient({
   initialGroups,
   firstName = '',
@@ -260,17 +243,10 @@ export default function GroupsClient({
       <main className="flex-1 px-4 pt-3 pb-8 flex flex-col gap-6">
         <div className="flex flex-col gap-3.5">
           <Reveal index={step++} className="px-1">
-            <h1 className="text-2xl font-bold text-text-primary truncate">
-              {group.name}
+            {/* The greeting waits for mount: it reads the viewer's own clock. */}
+            <h1 className="text-2xl font-bold text-text-primary truncate min-h-8">
+              {now && `${t.groups[greetingKey(now.getHours())]}${firstName ? `, ${firstName}` : ''}`}
             </h1>
-            <p className="text-sm text-text-secondary mt-1 min-h-[21px]">
-              {now && (
-                <>
-                  {t.groups[greetingKey(now.getHours())]}
-                  {firstName ? `, ${firstName}` : ''} · {lastNightLabel(home.lastNightDate, now)}
-                </>
-              )}
-            </p>
           </Reveal>
 
           <Reveal index={step++}>
