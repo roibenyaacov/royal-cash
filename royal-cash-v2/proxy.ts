@@ -11,6 +11,8 @@ const PUBLIC_PATHS = [
   '/invite',
   '/game',
   '/legal',
+  // A television is never signed in; it only learns what a phone gave it.
+  '/tv',
   // Apple fetches this with no session and will not follow a redirect.
   '/.well-known',
   '/api/apple-app-site-association',

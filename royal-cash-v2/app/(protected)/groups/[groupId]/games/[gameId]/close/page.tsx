@@ -33,6 +33,11 @@ export default async function CloseGamePage({
     redirect(`/groups/${groupId}/games/${gameId}/results`)
   }
 
+  // A tournament ends on its own screen, not on the cash counting form.
+  if (game.kind === 'tournament') {
+    redirect(`/groups/${groupId}/games/${gameId}`)
+  }
+
   const gamePlayers = rosterPlayers.filter(
     (p) => calcPlayerBuyIns(buyIns, p.id) > 0,
   )

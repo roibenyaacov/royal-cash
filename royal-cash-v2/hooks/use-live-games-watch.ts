@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { getMyActiveGames } from '@/lib/db/games'
+import { getMyLiveGames } from '@/lib/db/tournaments'
 
 const POLL_MS = 30_000
 
@@ -24,7 +24,7 @@ export function useLiveGamesWatch(liveIds: string[]) {
     let cancelled = false
     const check = () => {
       if (document.visibilityState !== 'visible') return
-      getMyActiveGames(createClient())
+      getMyLiveGames(createClient())
         .then((games) => {
           const seen = keyOf(games.map((g) => g.id))
           if (cancelled || seen === lastSeen.current) return

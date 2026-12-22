@@ -186,3 +186,24 @@ input[type='number'] {
     animation: none;
   }
 }
+
+/* ---------- Tournament clock ---------- */
+/* A stopped clock blinks slowly, so nobody mistakes it for a running one. */
+@keyframes clock-blink {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  75%,
+  90% {
+    opacity: 0.3;
+  }
+}
+.clock-blink {
+  animation: clock-blink 2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .clock-blink {
+    animation: none;
+  }
+}

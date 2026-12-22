@@ -6,10 +6,12 @@ type BottomSheetProps = {
   open: boolean
   onClose: () => void
   title?: string
+  /** Sits across from the title, e.g. "Done". */
+  action?: ReactNode
   children: ReactNode
 }
 
-export function BottomSheet({ open, onClose, title, children }: BottomSheetProps) {
+export function BottomSheet({ open, onClose, title, action, children }: BottomSheetProps) {
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -49,10 +51,11 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
           <div className="w-10 h-1 rounded-full bg-border" />
         </div>
         {title && (
-          <div className="px-4 pb-3">
+          <div className={`px-4 pb-3 ${action ? 'flex items-center justify-between gap-3' : ''}`}>
             <h2 className="text-lg font-semibold text-text-primary">
               {title}
             </h2>
+            {action}
           </div>
         )}
         <div className="px-4 pb-6">{children}</div>

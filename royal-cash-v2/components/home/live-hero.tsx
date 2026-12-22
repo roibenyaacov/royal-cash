@@ -9,18 +9,17 @@ import { getLiveGameSnapshot, type LiveGameSnapshot } from '@/lib/db/home'
 import { runningTime } from '@/lib/display/home'
 import { PlayerAvatar } from '@/components/games/player-avatar'
 import type { Currency } from '@/lib/domain/types'
-import { CardsIcon, Chevron, GOLD, TrophyIcon, money, useCountUp } from './home-bits'
+import { CardsIcon, Chevron, GOLD, money, useCountUp } from './home-bits'
 
 export type HeroPlayer = { id: string; avatarSeed: string; imageUrl: string | null; name: string }
 
-// A table is open in this group: it takes the top of the screen. The pot
+// A cash table is open in this group: it takes the top of the screen. The pot
 // counts up on arrival and then follows every buy-in live, on the same
 // realtime channel as the table itself. When a cash table and a tournament
 // run side by side, each gets a compact card instead of one taking the top.
 export function LiveHero({
   gameId,
   groupId,
-  kind,
   currency,
   createdAt,
   initialSnapshot,
@@ -29,7 +28,6 @@ export function LiveHero({
 }: {
   gameId: string
   groupId: string
-  kind: 'cash' | 'tournament'
   currency: Currency
   createdAt: string
   initialSnapshot: LiveGameSnapshot | null
@@ -66,12 +64,8 @@ export function LiveHero({
   const href = `/groups/${groupId}/games/${gameId}`
   const label = (
     <span className="flex items-center gap-1.5 text-sm text-text-secondary">
-      {kind === 'tournament' ? (
-        <TrophyIcon className="w-4 h-4 text-accent" />
-      ) : (
-        <CardsIcon className="w-4 h-4 text-accent" />
-      )}
-      {kind === 'tournament' ? t.home.tournament : t.home.cashTable}
+      <CardsIcon className="w-4 h-4 text-accent" />
+      {t.home.cashTable}
     </span>
   )
   const livePill = (
@@ -127,7 +121,7 @@ export function LiveHero({
       </div>
 
       <p className="text-center text-sm text-text-secondary mt-3.5">
-        {kind === 'tournament' ? t.home.pot : t.home.onTable}
+        {t.home.onTable}
       </p>
       <p
         dir="ltr"
@@ -165,7 +159,7 @@ export function LiveHero({
         className="mt-4 h-[50px] rounded-xl flex items-center justify-center gap-2 text-[15px] font-bold text-black"
         style={{ background: GOLD }}
       >
-        {kind === 'tournament' ? t.home.backToTournament : t.home.backToTable}
+        {t.home.backToTable}
         <svg viewBox="0 0 24 24" className="w-4 h-4 rtl:rotate-0 ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M19 12H5M11 6l-6 6 6 6" />
         </svg>

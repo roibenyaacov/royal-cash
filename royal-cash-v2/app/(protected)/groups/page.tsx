@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { getGroups } from '@/lib/db/groups'
-import { getMyActiveGames } from '@/lib/db/games'
+import { getMyLiveGames, getTournamentState } from '@/lib/db/tournaments'
 import { getProfile } from '@/lib/db/profile'
 import { getGroupPlayers, getPlayersByIds } from '@/lib/db/players'
 import {
@@ -31,7 +31,7 @@ export default async function GroupsPage() {
 
   const [groups, activeGames, summaries, { data: { user } }, cookieStore] = await Promise.all([
     getGroups(supabase).catch(() => []),
-    getMyActiveGames(supabase).catch(() => [] as Game[]),
+    getMyLiveGames(supabase).catch(() => [] as Game[]),
     getGroupSummaries(supabase).catch(() => new Map<string, GroupSummary>()),
     supabase.auth.getUser(),
     cookies(),
@@ -67,6 +67,10 @@ export default async function GroupsPage() {
     getGroupNights(supabase, group.id).catch(() => [] as Night[]),
     Promise.all(
       liveHere.map(async (g) => {
+        if (g.kind === 'tournament') {
+          const tournament = await getTournamentState(supabase, g.id).catch(() => null)
+          return tournament && { kind: 'tournament' as const, gameId: g.id, tournament }
+        }
         const [snapshot, seatedIds] = await Promise.all([
           getLiveGameSnapshot(supabase, g.id).catch(() => null),
           supabase
@@ -77,7 +81,7 @@ export default async function GroupsPage() {
         ])
         return {
           gameId: g.id,
-          kind: g.kind ?? 'cash',
+          kind: 'cash' as const,
           currency: g.currency,
           createdAt: g.created_at,
           snapshot,
@@ -112,7 +116,7 @@ export default async function GroupsPage() {
     lastNightDate: summaries.get(group.id)?.lastGameDate ?? null,
     players: players.map(toHomePlayer),
     extraPlayers: others.map(toHomePlayer),
-    live: liveDetails,
+    live: liveDetails.filter((g) => g != null),
     liveIds: live.map((g) => g.id),
     liveElsewhere: liveElsewhere.map((g) => ({
       gameId: g.id,

@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
@@ -14,12 +15,16 @@ import { PlusIcon, HeaderIconButton, GearIcon } from '@/components/ui/header-ico
 import { GroupSettingsSheet } from '@/components/groups/group-settings-sheet'
 import { PlayerSheet } from '@/components/groups/player-sheet'
 import { PlayerAvatar } from '@/components/games/player-avatar'
+import { CardsIcon, GOLD, TrophyIcon } from '@/components/home/home-bits'
 import { WinPodium } from '@/components/groups/win-podium'
 import { Loading } from '@/components/ui/loading'
 import { createPlayerAction } from '@/app/actions/players'
 import { generateGroupInviteLink } from '@/app/actions/invites'
 import { archiveGroupAction } from '@/app/actions/groups'
 import { getGroupInviteUrl } from '@/lib/site-url'
+import { formatHour } from '@/lib/tournament/clock'
+import { dayMonth, weekday } from '@/lib/tournament/setup'
+import type { TournamentStatus } from '@/lib/db/tournaments'
 import type {
   Player,
   Game,
@@ -44,6 +49,8 @@ interface GroupDetailClientProps {
   group: Group
   initialPlayers: Player[]
   initialGames: Game[]
+  /** Where each open tournament stands, by game id. */
+  tournaments: Record<string, TournamentStatus>
   playerStats: PlayerGroupStats[]
   winRecords: GroupWinRecord[]
   winRecordPlayers: Player[]
@@ -55,6 +62,7 @@ export default function GroupDetailClient({
   group: initialGroup,
   initialPlayers,
   initialGames,
+  tournaments,
   playerStats,
   winRecords,
   winRecordPlayers,
@@ -159,6 +167,28 @@ export default function GroupDetailClient({
         <section className="grid grid-cols-2 gap-2">
           <button
             type="button"
+            disabled={players.length < 2}
+            onClick={() => router.push(`/groups/${groupId}/games/new`)}
+            className="flex items-center justify-center gap-2 rounded-[10px] font-bold text-base text-black active:opacity-85 transition-opacity min-h-14 disabled:opacity-40"
+            style={{ background: GOLD }}
+          >
+            <CardsIcon className="w-5 h-5" />
+            {t.home.cashTable}
+          </button>
+          <button
+            type="button"
+            disabled={players.length < 2}
+            onClick={() => router.push(`/groups/${groupId}/tournaments/new`)}
+            className="flex items-center justify-center gap-2 rounded-[10px] font-bold text-base text-accent border border-accent/55 bg-accent/[0.06] active:bg-accent/15 transition-colors min-h-14 disabled:opacity-40"
+          >
+            <TrophyIcon className="w-5 h-5" />
+            {t.tour.newTitle}
+          </button>
+          {players.length < 2 && (
+            <p className="col-span-2 text-sm text-text-secondary text-center">{t.groups.needTwoToPlay}</p>
+          )}
+          <button
+            type="button"
             onClick={() => setShowAddPlayer(true)}
             className="flex flex-row items-center justify-center gap-2 py-3 px-2 rounded-[10px] border border-border bg-surface text-[14px] font-medium text-text-primary active:bg-surface-elevated transition-colors min-h-[48px] whitespace-nowrap"
           >
@@ -173,16 +203,6 @@ export default function GroupDetailClient({
             <LinkIcon />
             <span className="truncate">{t.invites.inviteToGroup}</span>
           </button>
-          {players.length >= 2 && (
-            <button
-              type="button"
-              onClick={() => router.push(`/groups/${groupId}/games/new`)}
-              className="col-span-2 py-3.5 rounded-[10px] font-bold text-[15px] text-black active:opacity-85 transition-opacity min-h-[48px]"
-              style={{ background: 'linear-gradient(135deg, #c9a84c 0%, #e8c96a 50%, #c9a84c 100%)' }}
-            >
-              {t.game.newGame}
-            </button>
-          )}
         </section>
 
         {activeGames.length > 0 && (
@@ -196,14 +216,8 @@ export default function GroupDetailClient({
                   key={g.id}
                   href={`/groups/${groupId}/games/${g.id}`}
                   className="py-3.5 min-h-[56px]"
-                  trailing={
-                    <span className="flex items-center gap-1.5 shrink-0">
-                      <span className="w-1.5 h-1.5 rounded-full bg-positive animate-pulse" />
-                      <span className="text-xs font-medium text-positive">
-                        {t.game.activeNow}
-                      </span>
-                    </span>
-                  }
+                  leading={<KindIcon kind={g.kind} />}
+                  trailing={<ActiveBadge tournament={tournaments[g.id]} />}
                 >
                   <p className="text-[17px] font-medium text-text-primary truncate leading-snug">
                     {g.name}
@@ -228,6 +242,7 @@ export default function GroupDetailClient({
                   key={g.id}
                   href={`/groups/${groupId}/games/${g.id}/results`}
                   className="py-3.5 min-h-[56px]"
+                  leading={<KindIcon kind={g.kind} />}
                   trailing={
                     <span className="text-xs font-medium text-warning shrink-0">
                       {t.game.notSavedYet}
@@ -307,6 +322,7 @@ export default function GroupDetailClient({
                       </span>
                     </div>
                   }
+                  trailing={<KindIcon kind={g.kind} />}
                 >
                   <p className="font-medium text-text-primary text-sm truncate">{g.name}</p>
                 </IosListRow>
@@ -411,6 +427,38 @@ export default function GroupDetailClient({
         requireTyping={group.name}
       />
     </>
+  )
+}
+
+/** Cards for a cash table, a cup for a tournament. */
+function KindIcon({ kind }: { kind?: Game['kind'] }) {
+  const Icon = kind === 'tournament' ? TrophyIcon : CardsIcon
+  return <Icon className="w-5 h-5 text-accent shrink-0" />
+}
+
+/** Being played now, waiting to start, or planned for a day and an hour. */
+function ActiveBadge({ tournament }: { tournament?: TournamentStatus }) {
+  // The planned hour is the viewer's, so it waits for mount.
+  const { locale } = useLocale()
+  const [now, setNow] = useState<number | null>(null)
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setNow(Date.now()), [])
+  if (tournament?.state === 'lobby') {
+    const at = tournament.scheduledAt ? new Date(tournament.scheduledAt) : null
+    const planned = now && at && at.getTime() > now
+    return (
+      <span className="shrink-0 text-sm font-medium text-accent tabular-nums">
+        {planned
+          ? `${at.getTime() - now < 6 * 86_400_000 ? weekday(at, locale) : dayMonth(at)} ${formatHour(at.getTime())}`
+          : t.tour.waiting}
+      </span>
+    )
+  }
+  return (
+    <span className="flex items-center gap-1.5 shrink-0">
+      <span className="w-1.5 h-1.5 rounded-full bg-positive animate-pulse" />
+      <span className="text-sm font-medium text-positive">{t.game.activeNow}</span>
+    </span>
   )
 }
 

@@ -7,6 +7,8 @@ import { getGameCashOuts } from '@/lib/db/cashouts'
 import { getGameExpensesWithParticipants } from '@/lib/db/expenses'
 import { getGameEvents } from '@/lib/db/game-events'
 import ActiveGameClient from './active-game-client'
+import { TournamentScreen } from '@/components/tournament/tournament-screen'
+import { loadTournament } from '@/lib/server/tournament-page'
 import type { GameEvent } from '@/lib/domain/types'
 
 export default async function ActiveGamePage({
@@ -43,6 +45,19 @@ export default async function ActiveGamePage({
 
   if (game.status !== 'active') {
     redirect(`/groups/${groupId}/games/${gameId}/results`)
+  }
+
+  if (game.kind === 'tournament') {
+    const { state, players, roster } = await loadTournament(supabase, game.group_id, gameId)
+    return (
+      <TournamentScreen
+        key={gameId}
+        groupId={game.group_id}
+        initial={state}
+        players={players}
+        roster={roster}
+      />
+    )
   }
 
   const managerPlayerIds = gamePlayers

@@ -18,6 +18,7 @@ import { getGroupInviteUrl } from '@/lib/site-url'
 import { GroupChips, rememberHomeGroup, type HomeGroupChip } from '@/components/home/group-chips'
 import { HomeActions, ParallelStart } from '@/components/home/home-actions'
 import { LiveHero } from '@/components/home/live-hero'
+import { TournamentHero } from '@/components/home/tournament-hero'
 import {
   GroupBoard,
   HotPlayerCard,
@@ -30,6 +31,7 @@ import { useLiveGamesWatch } from '@/hooks/use-live-games-watch'
 import { greetingKey } from '@/lib/display/home'
 import type { BoardRow, HotPlayer, NightSummary } from '@/lib/display/home-board'
 import type { LiveGameSnapshot } from '@/lib/db/home'
+import type { TournamentState } from '@/lib/tournament/types'
 import type { Currency, Group } from '@/lib/domain/types'
 
 export type HomeData = {
@@ -40,14 +42,17 @@ export type HomeData = {
   /** One-night players who appear in results but not in the roster. */
   extraPlayers: HomePlayer[]
   /** Every table open in this group now, oldest first. */
-  live: {
-    gameId: string
-    kind: 'cash' | 'tournament'
-    currency: Currency
-    createdAt: string
-    snapshot: LiveGameSnapshot | null
-    seatedIds: string[]
-  }[]
+  live: (
+    | {
+        gameId: string
+        kind: 'cash'
+        currency: Currency
+        createdAt: string
+        snapshot: LiveGameSnapshot | null
+        seatedIds: string[]
+      }
+    | { gameId: string; kind: 'tournament'; tournament: TournamentState }
+  )[]
   /** Every open table I can see, in any group. */
   liveIds: string[]
   liveElsewhere: { gameId: string; groupId: string; groupName: string }[]
@@ -276,19 +281,22 @@ export default function GroupsClient({
             </Reveal>
           ) : (
             <Reveal index={step++} className="flex flex-col gap-2.5">
-              {live.map((g) => (
-                <LiveHero
-                  key={g.gameId}
-                  gameId={g.gameId}
-                  groupId={group.id}
-                  kind={g.kind}
-                  currency={g.currency}
-                  createdAt={g.createdAt}
-                  initialSnapshot={g.snapshot}
-                  seated={seatedFor(g.seatedIds)}
-                  compact={live.length > 1}
-                />
-              ))}
+              {live.map((g) =>
+                g.kind === 'tournament' ? (
+                  <TournamentHero key={g.gameId} initial={g.tournament} compact={live.length > 1} />
+                ) : (
+                  <LiveHero
+                    key={g.gameId}
+                    gameId={g.gameId}
+                    groupId={group.id}
+                    currency={g.currency}
+                    createdAt={g.createdAt}
+                    initialSnapshot={g.snapshot}
+                    seated={seatedFor(g.seatedIds)}
+                    compact={live.length > 1}
+                  />
+                ),
+              )}
               <ParallelStart groupId={group.id} kinds={missingKinds} canOpen={canOpen} />
             </Reveal>
           )}

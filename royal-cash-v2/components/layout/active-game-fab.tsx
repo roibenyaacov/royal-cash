@@ -10,9 +10,12 @@ import {
 import { usePathname, useRouter } from 'next/navigation'
 import { useLocale } from '@/lib/i18n/locale-context'
 import { createClient } from '@/lib/supabase/client'
-import { getMyActiveGames } from '@/lib/db/games'
+import { getMyLiveGames } from '@/lib/db/tournaments'
+import { useTournament } from '@/hooks/use-tournament'
+import { clockFace, positionAt } from '@/lib/tournament/clock'
+import { TrophyIcon } from '@/components/home/home-bits'
 
-type ActiveGame = { id: string; group_id: string; name: string }
+type ActiveGame = { id: string; group_id: string; name: string; tournament: boolean }
 type Pos = { x: number; y: number }
 
 const FAB_SIZE = 60
@@ -36,11 +39,16 @@ export function ActiveGameFab() {
   useEffect(() => {
     let cancelled = false
     const supabase = createClient()
-    getMyActiveGames(supabase)
+    getMyLiveGames(supabase)
       .then((rows) => {
         if (!cancelled) {
           setGames(
-            rows.map((g) => ({ id: g.id, group_id: g.group_id, name: g.name })),
+            rows.map((g) => ({
+              id: g.id,
+              group_id: g.group_id,
+              name: g.name,
+              tournament: g.kind === 'tournament',
+            })),
           )
         }
       })
@@ -159,13 +167,31 @@ export function ActiveGameFab() {
     >
       <span className="relative block rounded-full p-[2px] bg-gradient-to-b from-[#e0c476] to-[#9a7c3a] shadow-[0_6px_20px_rgba(0,0,0,0.55)]">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[radial-gradient(ellipse_at_50%_36%,#3a3a40_0%,#26262b_100%)] border border-black/40">
-          <SpadeIcon />
+          {current.tournament ? <TrophyIcon className="w-7 h-7 text-accent" /> : <SpadeIcon />}
         </span>
+        {current.tournament && <TournamentTime key={current.id} gameId={current.id} />}
 
         {/* Solid "active" indicator */}
         <span className="absolute -top-0.5 -end-0.5 h-3.5 w-3.5 rounded-full bg-positive border-2 border-bg" />
       </span>
     </button>
+  )
+}
+
+/** The countdown under the button, so the clock can be read from anywhere. */
+function TournamentTime({ gameId }: { gameId: string }) {
+  const { state, gone, clock } = useTournament(gameId, null)
+  const position = state && positionAt(state.levels, clock.elapsedMs)
+  if (gone || !position) return null
+  return (
+    <span
+      dir="ltr"
+      className={`absolute left-1/2 -translate-x-1/2 -bottom-2 rounded-full border border-black/40 bg-accent px-2 text-sm font-bold leading-5 tabular-nums text-black ${
+        state.state === 'paused' ? 'clock-blink' : ''
+      }`}
+    >
+      {clockFace(position)}
+    </span>
   )
 }
 

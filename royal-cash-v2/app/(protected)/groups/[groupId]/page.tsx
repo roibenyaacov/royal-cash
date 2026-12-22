@@ -4,6 +4,7 @@ import { getGroup } from '@/lib/db/groups'
 import { getGroupPlayers, getPlayersByIds } from '@/lib/db/players'
 import { getGroupGames } from '@/lib/db/games'
 import { getPlayerGroupStats, getGroupWinRecords } from '@/lib/db/stats'
+import { getTournamentStatuses, type TournamentStatus } from '@/lib/db/tournaments'
 import GroupDetailClient from './group-detail-client'
 import type { Player, PlayerGroupStats, GroupWinRecord } from '@/lib/domain/types'
 
@@ -26,6 +27,11 @@ export default async function GroupDetailPage({
 
   if (!group) notFound()
 
+  const statuses = await getTournamentStatuses(
+    supabase,
+    games.filter((g) => g.status === 'active'),
+  ).catch(() => new Map<string, TournamentStatus>())
+
   // A record can belong to a one-night temporary player (is_active = false),
   // which getGroupPlayers drops — resolve those names separately so the podium
   // shows a name instead of falling back to a raw player id.
@@ -45,6 +51,7 @@ export default async function GroupDetailPage({
       group={group}
       initialPlayers={players}
       initialGames={games}
+      tournaments={Object.fromEntries(statuses)}
       playerStats={stats}
       winRecords={winRecords}
       winRecordPlayers={winRecordPlayers}

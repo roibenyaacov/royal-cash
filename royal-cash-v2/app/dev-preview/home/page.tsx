@@ -2,11 +2,13 @@ import { notFound } from 'next/navigation'
 import { BottomNav } from '@/components/layout/bottom-nav'
 import GroupsClient, { type HomeData } from '@/app/(protected)/groups/groups-client'
 import type { HomePlayer } from '@/components/home/group-stats'
+import { buildLevels } from '@/lib/tournament/structure'
+import type { TournamentState } from '@/lib/tournament/types'
 import { buildBoard, pickHotPlayer, summarizeNight, type Night } from '@/lib/display/home-board'
 
 // Development only: the real group home, filled with made-up data, so the
 // design can be reviewed without signing in. Never served in production.
-// /dev-preview/home?state=idle|live|both|new&groups=1|2&table=1&elsewhere=1
+// /dev-preview/home?state=idle|live|tour|both|new&groups=1|2&table=1&elsewhere=1
 
 const names = ['רועי', 'דני', 'אבי', 'יוסי', 'משה', 'עידו', 'גל', 'טל', 'שחר', 'נדב']
 const players: HomePlayer[] = names.map((name, i) => ({
@@ -35,6 +37,47 @@ const nights: Night[] = [
   n('g5', '2026-11-16', 'cash', [[0, 820, 200], [1, -260, 300], [2, 190, 150], [3, -450, 450], [4, -300, 300]]),
   n('g4', '2026-11-09', 'cash', [[0, 950, 100], [1, -300, 400], [2, 110, 150], [3, 240, 200], [4, -1000, 1100]]),
 ]
+
+function previewTournament(): TournamentState {
+  const levels = buildLevels(10_000, 15, 1, 10)
+  return {
+    server_now_ms: Date.now(),
+    game_id: 'preview-tour',
+    group_id: 'preview-group',
+    name: 'טורניר חמישי 24/12',
+    date: '2026-12-24',
+    buy_in: 100,
+    currency: 'ILS',
+    state: 'running',
+    version: 1,
+    elapsed_ms: 51 * 60_000 + 18_000,
+    running: true,
+    scheduled_at: null,
+    started_at: ago(51),
+    paused_at: null,
+    finished_at: null,
+    starting_stack: 10_000,
+    rebuy_until_level: 4,
+    rebuy_close_ms: 60 * 60_000,
+    rebuy_open: true,
+    payout_percents: null,
+    show_pot_on_display: false,
+    created_by: null,
+    can_edit: true,
+    players_left: 6,
+    entries: 11,
+    pot: 1100,
+    prizes: [550, 330, 220],
+    levels,
+    players: names.slice(0, 9).map((_, i) => ({
+      player_id: `p${i}`,
+      entries: 1,
+      out: i > 5,
+      busted_at: null,
+      place: null,
+    })),
+  }
+}
 
 export default async function HomePreview({
   searchParams,
@@ -75,15 +118,8 @@ export default async function HomePreview({
             seatedIds: ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6'],
           }]
         : []),
-      ...(state === 'both'
-        ? [{
-            gameId: 'preview-tour',
-            kind: 'tournament' as const,
-            currency: 'ILS' as const,
-            createdAt: ago(120),
-            snapshot: { playerCount: 9, pot: 900 },
-            seatedIds: ['p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9'],
-          }]
+      ...(state === 'both' || state === 'tour'
+        ? [{ gameId: 'preview-tour', kind: 'tournament' as const, tournament: previewTournament() }]
         : []),
     ],
     liveIds: [],

@@ -186,8 +186,8 @@ export function AppBrandBar() {
   const pathname = usePathname()
   const isLogin = pathname === '/login' || pathname === '/login/email'
 
-  // The landing page draws its own navigation.
-  if (pathname === '/') return null
+  // The landing page draws its own navigation; a television shows only the clock.
+  if (pathname === '/' || pathname === '/tv') return null
 
   if (isLogin) {
     return (
