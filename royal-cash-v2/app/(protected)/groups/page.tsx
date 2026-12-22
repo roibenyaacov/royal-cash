@@ -57,7 +57,10 @@ export default async function GroupsPage() {
   const liveHere = live
     .filter((g) => g.group_id === group.id)
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
-  const liveElsewhere = live.find((g) => g.group_id !== group.id) ?? null
+  // One row per other group with a table open, its newest one (they come newest first).
+  const liveElsewhere = live.filter(
+    (g, i) => g.group_id !== group.id && live.findIndex((o) => o.group_id === g.group_id) === i,
+  )
 
   const [players, nights, liveDetails] = await Promise.all([
     getGroupPlayers(supabase, group.id).catch(() => [] as Player[]),
@@ -110,13 +113,12 @@ export default async function GroupsPage() {
     players: players.map(toHomePlayer),
     extraPlayers: others.map(toHomePlayer),
     live: liveDetails,
-    liveElsewhere: liveElsewhere
-      ? {
-          gameId: liveElsewhere.id,
-          groupId: liveElsewhere.group_id,
-          groupName: groups.find((g) => g.id === liveElsewhere.group_id)?.name ?? '',
-        }
-      : null,
+    liveIds: live.map((g) => g.id),
+    liveElsewhere: liveElsewhere.map((g) => ({
+      gameId: g.id,
+      groupId: g.group_id,
+      groupName: groups.find((o) => o.id === g.group_id)?.name ?? '',
+    })),
     board: showTable ? buildBoard(cashNights) : null,
     boardNights: cashNights.length,
     hot: pickHotPlayer(cashNights),

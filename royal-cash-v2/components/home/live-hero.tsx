@@ -6,6 +6,7 @@ import { useLocale } from '@/lib/i18n/locale-context'
 import { createClient } from '@/lib/supabase/client'
 import { useGameRealtime } from '@/hooks/use-game-realtime'
 import { getLiveGameSnapshot, type LiveGameSnapshot } from '@/lib/db/home'
+import { runningTime } from '@/lib/display/home'
 import { PlayerAvatar } from '@/components/games/player-avatar'
 import type { Currency } from '@/lib/domain/types'
 import { CardsIcon, Chevron, GOLD, TrophyIcon, money, useCountUp } from './home-bits'
@@ -37,12 +38,21 @@ export function LiveHero({
 }) {
   const { t } = useLocale()
   const [snapshot, setSnapshot] = useState(initialSnapshot)
-  // The opening time is read in the viewer's own clock, so it waits for mount.
-  const [openedAt, setOpenedAt] = useState('')
+  // The running time is read off the viewer's own clock, so it waits for mount.
+  const [now, setNow] = useState<Date | null>(null)
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setOpenedAt(new Date(createdAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }))
-  }, [createdAt])
+    setNow(new Date())
+    const timer = setInterval(() => setNow(new Date()), 15_000)
+    return () => clearInterval(timer)
+  }, [])
+  const running = now && runningTime(createdAt, now)
+  // A table left open for days says when it opened, not a three-digit clock.
+  const age =
+    running &&
+    ('date' in running
+      ? t.home.openedAt.replace('{time}', running.date)
+      : t.home.runningFor.replace('{time}', running.clock))
   const refresh = useCallback(() => {
     getLiveGameSnapshot(createClient(), gameId).then(setSnapshot).catch(() => {})
   }, [gameId])
@@ -65,7 +75,7 @@ export function LiveHero({
     </span>
   )
   const livePill = (
-    <span className="flex items-center gap-1.5 text-xs font-semibold text-positive bg-positive/10 px-2.5 py-1 rounded-full">
+    <span className="flex items-center gap-1.5 text-sm font-semibold text-positive bg-positive/10 px-2.5 py-1 rounded-full">
       <span className="home-ping w-[7px] h-[7px] rounded-full bg-positive" />
       {t.home.live}
     </span>
@@ -83,13 +93,12 @@ export function LiveHero({
             {label}
             {livePill}
           </div>
-          <p className="text-xs text-text-muted mt-1.5">
+          <p className="text-sm text-text-muted mt-1.5">
             {count} {t.home.players}
-            {openedAt && ` · ${t.home.openedAt.replace('{time}', openedAt)}`}
+            {age && ` · ${age}`}
           </p>
         </div>
         <div className="text-end shrink-0">
-          <p className="text-[11px] text-text-muted">{t.home.pot}</p>
           <p
             dir="ltr"
             className="text-xl font-bold tabular-nums bg-clip-text text-transparent"
@@ -117,7 +126,9 @@ export function LiveHero({
         {livePill}
       </div>
 
-      <p className="text-center text-xs text-text-secondary mt-3.5">{t.home.pot}</p>
+      <p className="text-center text-sm text-text-secondary mt-3.5">
+        {kind === 'tournament' ? t.home.pot : t.home.onTable}
+      </p>
       <p
         dir="ltr"
         className="text-center text-4xl font-bold leading-tight tabular-nums bg-clip-text text-transparent"
@@ -131,10 +142,10 @@ export function LiveHero({
           <b className="text-text-primary font-semibold tabular-nums">{count}</b>{' '}
           {t.home.players}
         </span>
-        {openedAt && (
+        {age && (
           <>
             <span aria-hidden>·</span>
-            <span>{t.home.openedAt.replace('{time}', openedAt)}</span>
+            <span className="tabular-nums">{age}</span>
           </>
         )}
       </p>
@@ -146,7 +157,7 @@ export function LiveHero({
               <PlayerAvatar playerId={p.avatarSeed} imageUrl={p.imageUrl} name={p.name} size={30} />
             </span>
           ))}
-          {extra > 0 && <span className="ms-1.5 text-xs text-text-muted">+{extra}</span>}
+          {extra > 0 && <span className="ms-1.5 text-sm text-text-muted">+{extra}</span>}
         </div>
       )}
 
@@ -154,7 +165,7 @@ export function LiveHero({
         className="mt-4 h-[50px] rounded-xl flex items-center justify-center gap-2 text-[15px] font-bold text-black"
         style={{ background: GOLD }}
       >
-        {t.home.backToTable}
+        {kind === 'tournament' ? t.home.backToTournament : t.home.backToTable}
         <svg viewBox="0 0 24 24" className="w-4 h-4 rtl:rotate-0 ltr:rotate-180" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M19 12H5M11 6l-6 6 6 6" />
         </svg>

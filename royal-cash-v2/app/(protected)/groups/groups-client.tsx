@@ -26,6 +26,7 @@ import {
   type HomePlayer,
 } from '@/components/home/group-stats'
 import { Chevron, GOLD, Reveal } from '@/components/home/home-bits'
+import { useLiveGamesWatch } from '@/hooks/use-live-games-watch'
 import { greetingKey } from '@/lib/display/home'
 import type { BoardRow, HotPlayer, NightSummary } from '@/lib/display/home-board'
 import type { LiveGameSnapshot } from '@/lib/db/home'
@@ -47,13 +48,17 @@ export type HomeData = {
     snapshot: LiveGameSnapshot | null
     seatedIds: string[]
   }[]
-  liveElsewhere: { gameId: string; groupId: string; groupName: string } | null
+  /** Every open table I can see, in any group. */
+  liveIds: string[]
+  liveElsewhere: { gameId: string; groupId: string; groupName: string }[]
   /** Null when the group keeps its table off the home (a group setting). */
   board: BoardRow[] | null
   boardNights: number
   hot: HotPlayer | null
   recent: NightSummary[]
 }
+
+const NO_GAMES: string[] = []
 
 export default function GroupsClient({
   initialGroups,
@@ -68,6 +73,8 @@ export default function GroupsClient({
   const [now, setNow] = useState<Date | null>(null)
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setNow(new Date()), [])
+
+  useLiveGamesWatch(home?.liveIds ?? NO_GAMES)
 
   // ----- create group -----
   const [showCreate, setShowCreate] = useState(false)
@@ -170,10 +177,10 @@ export default function GroupsClient({
   // ----- first visit: no group yet -----
   if (!home) {
     const steps = [
-      [t.home.welcomeStep1, t.home.welcomeStep1Hint],
-      [t.home.welcomeStep2, t.home.welcomeStep2Hint],
-      [t.home.welcomeStep3, t.home.welcomeStep3Hint],
-    ] as const
+      t.home.welcomeStep1,
+      t.home.welcomeStep2,
+      t.home.welcomeStep3,
+    ]
     return (
       <>
         <main className="flex-1 flex flex-col justify-center px-6 pb-10 pt-6 text-center">
@@ -194,16 +201,13 @@ export default function GroupsClient({
             <p className="text-[15px] text-text-secondary mt-2 leading-relaxed">{t.home.welcomeBody}</p>
           </Reveal>
           <div className="flex flex-col gap-2.5 my-7 text-start">
-            {steps.map(([title, hint], idx) => (
+            {steps.map((title, idx) => (
               <Reveal key={idx} index={2 + idx}>
                 <div className="flex items-center gap-3 rounded-2xl bg-surface border border-border px-3.5 py-3">
                   <span className="w-7 h-7 rounded-full bg-accent/15 text-accent text-sm font-bold flex items-center justify-center shrink-0">
                     {idx + 1}
                   </span>
-                  <span>
-                    <span className="block text-sm text-text-primary">{title}</span>
-                    <span className="block text-xs text-text-muted">{hint}</span>
-                  </span>
+                  <span className="text-[15px] text-text-primary">{title}</span>
                 </div>
               </Reveal>
             ))}
@@ -253,18 +257,18 @@ export default function GroupsClient({
             <GroupChips groups={home.chips} selectedId={group.id} onAdd={() => setShowCreate(true)} />
           </Reveal>
 
-          {home.liveElsewhere && (
-            <Reveal index={step++}>
+          {home.liveElsewhere.map((g) => (
+            <Reveal key={g.gameId} index={step++}>
               <Link
-                href={`/groups/${home.liveElsewhere.groupId}/games/${home.liveElsewhere.gameId}`}
+                href={`/groups/${g.groupId}/games/${g.gameId}`}
                 className="flex items-center gap-2.5 rounded-xl border border-positive/25 bg-positive/[0.07] px-3.5 py-2.5 text-sm text-text-primary active:bg-positive/10"
               >
                 <span className="home-ping w-[7px] h-[7px] rounded-full bg-positive shrink-0" />
-                <span className="truncate">{t.home.liveIn.replace('{group}', home.liveElsewhere.groupName)}</span>
+                <span className="truncate">{t.home.liveIn.replace('{group}', g.groupName)}</span>
                 <Chevron className="ms-auto text-positive" />
               </Link>
             </Reveal>
-          )}
+          ))}
 
           {live.length === 0 ? (
             <Reveal index={step++}>

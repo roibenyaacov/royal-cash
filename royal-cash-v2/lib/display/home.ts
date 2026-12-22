@@ -25,3 +25,17 @@ export function formatOpenedAt(iso: string, now: Date, today: string): string {
     ? `${today} ${pad(d.getHours())}:${pad(d.getMinutes())}`
     : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`
 }
+
+/**
+ * How long a table has been running, as hours and minutes ("2:35"). From a
+ * day on it is the opening day instead ("14/08"): the table was left open.
+ */
+export function runningTime(iso: string, now: Date): { clock: string } | { date: string } | null {
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return null
+  // A phone clock running behind the server's must not show a negative time.
+  const minutes = Math.max(0, Math.floor((now.getTime() - d.getTime()) / 60_000))
+  const pad = (n: number) => String(n).padStart(2, '0')
+  if (minutes >= 24 * 60) return { date: `${pad(d.getDate())}/${pad(d.getMonth() + 1)}` }
+  return { clock: `${Math.floor(minutes / 60)}:${pad(minutes % 60)}` }
+}

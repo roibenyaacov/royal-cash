@@ -17,38 +17,29 @@ export function HomeActions({ groupId, canOpen }: { groupId: string; canOpen: bo
       <div className="grid grid-cols-2 gap-2.5">
         <Link
           href={cashHref}
-          className="relative overflow-hidden rounded-[18px] p-4 min-h-[128px] flex flex-col justify-between text-black active:scale-[0.97] transition-transform"
+          className="relative overflow-hidden rounded-[18px] p-4 min-h-[116px] flex flex-col justify-between text-black active:scale-[0.97] transition-transform"
           style={{ background: GOLD }}
         >
           <span className="home-shine" aria-hidden />
           <span className="w-11 h-11 rounded-xl bg-black/10 flex items-center justify-center">
             <CardsIcon />
           </span>
-          <span>
-            <span className="block text-[17px] font-semibold leading-tight">{t.home.cashTable}</span>
-            <span className="block text-xs text-black/60 mt-0.5">{t.home.cashTableHint}</span>
-          </span>
+          <span className="block text-[17px] font-semibold leading-tight">{t.home.cashTable}</span>
         </Link>
 
         <Link
           href={tourHref}
-          className="relative overflow-hidden rounded-[18px] p-4 min-h-[128px] flex flex-col justify-between text-accent border border-accent/45 active:scale-[0.97] transition-transform"
+          className="relative overflow-hidden rounded-[18px] p-4 min-h-[116px] flex flex-col justify-between text-accent border border-accent/45 active:scale-[0.97] transition-transform"
           style={{ background: 'linear-gradient(160deg, #1f1b10 0%, #151515 70%)' }}
         >
-          <span className="absolute top-3.5 end-3.5 text-[10px] font-bold bg-accent text-black px-2 py-0.5 rounded-full">
-            {t.home.newBadge}
-          </span>
           <span className="w-11 h-11 rounded-xl bg-accent/12 flex items-center justify-center">
             <TrophyIcon />
           </span>
-          <span>
-            <span className="block text-[17px] font-semibold leading-tight">{t.home.tournament}</span>
-            <span className="block text-xs text-accent/60 mt-0.5">{t.home.tournamentHint}</span>
-          </span>
+          <span className="block text-[17px] font-semibold leading-tight">{t.home.tournament}</span>
         </Link>
       </div>
       {!canOpen && (
-        <p className="text-xs text-text-muted text-center">{t.home.needTwoPlayers}</p>
+        <p className="text-sm text-text-muted text-center">{t.home.needTwoPlayers}</p>
       )}
     </div>
   )
@@ -79,11 +70,8 @@ export function ParallelStart({
           <span className="w-9 h-9 rounded-[10px] bg-accent/12 text-accent flex items-center justify-center shrink-0">
             {kind === 'cash' ? <CardsIcon className="w-[18px] h-[18px]" /> : <TrophyIcon className="w-[18px] h-[18px]" />}
           </span>
-          <span className="flex-1 min-w-0">
-            <span className="block text-[15px] font-medium text-text-primary">
-              {kind === 'cash' ? t.home.parallelCash : t.home.parallelTournament}
-            </span>
-            <span className="block text-xs text-text-muted">{t.home.parallelHint}</span>
+          <span className="flex-1 min-w-0 text-[15px] font-medium text-text-primary">
+            {kind === 'cash' ? t.home.parallelCash : t.home.parallelTournament}
           </span>
           <Chevron className="text-text-secondary shrink-0" />
         </Link>

@@ -54,18 +54,15 @@ export function HotPlayerCard({
         <div className="min-w-0 flex-1">
           <p className="text-[17px] font-semibold text-text-primary truncate">{player?.name ?? '—'}</p>
           <p className="text-sm text-text-secondary truncate">
-            {hot.streak >= 2 ? t.home.streak.replace('{n}', String(hot.streak)) : t.home.upLately}
+            {t.home.lastThree}
           </p>
           <div className="mt-1.5">
             <FormBars form={hot.form} />
           </div>
         </div>
-        <div className="text-end shrink-0">
-          <p dir="ltr" className="text-lg font-bold text-positive tabular-nums">
-            {money(hot.net, symbol, true)}
-          </p>
-          <p className="text-[11px] text-text-muted">{t.home.lastThree}</p>
-        </div>
+        <p dir="ltr" className="shrink-0 text-xl font-bold text-positive tabular-nums">
+          {money(hot.net, symbol, true)}
+        </p>
       </div>
     </section>
   )
@@ -134,7 +131,7 @@ export function GroupBoard({
                   <p className="text-[15px] font-medium text-text-primary truncate flex items-center gap-1.5">
                     <span className="truncate">{p?.name ?? '—'}</span>
                     {r.streak >= 2 && (
-                      <span className="shrink-0 text-[11px] font-bold text-orange-400 bg-orange-400/12 px-1.5 py-px rounded-full">
+                      <span className="shrink-0 text-sm font-bold text-orange-400 bg-orange-400/12 px-1.5 py-px rounded-full">
                         🔥{r.streak}
                       </span>
                     )}
@@ -186,12 +183,12 @@ export function RecentNights({
             <Link
               key={n.gameId}
               href={`/groups/${groupId}/games/${n.gameId}/results`}
-              className="snap-start shrink-0 w-[200px] rounded-2xl bg-surface border border-border p-3.5 active:bg-surface-elevated transition-colors"
+              className="snap-start shrink-0 w-[216px] rounded-2xl bg-surface border border-border p-3.5 active:bg-surface-elevated transition-colors"
             >
-              <div className="flex items-center justify-between text-xs text-text-muted">
+              <div className="flex items-center justify-between text-sm text-text-muted">
                 <span className="tabular-nums">{date}</span>
                 <span
-                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                  className={`text-sm font-semibold px-2 py-0.5 rounded-full ${
                     n.kind === 'tournament' ? 'bg-accent/12 text-accent' : 'bg-surface-elevated text-text-secondary'
                   }`}
                 >
@@ -211,7 +208,7 @@ export function RecentNights({
                   )}
                 </div>
               </div>
-              <p className="text-xs text-text-muted mt-2.5 pt-2.5 border-t border-border">
+              <p className="text-sm text-text-muted mt-2.5 pt-2.5 border-t border-border">
                 {t.home.pot} <span dir="ltr" className="tabular-nums">{money(n.pot, symbol)}</span> · {n.players}{' '}
                 {n.kind === 'tournament' ? t.home.entries : t.home.players}
               </p>
@@ -251,7 +248,7 @@ export function PlayersStrip({
           <span className="w-[52px] h-[52px] rounded-full border-[1.5px] border-dashed border-accent/60 text-accent flex items-center justify-center text-2xl leading-none">
             +
           </span>
-          <span className="text-xs text-text-secondary">{t.home.invite}</span>
+          <span className="text-sm text-text-secondary">{t.home.invite}</span>
         </button>
         {players.map((p) => (
           <Link key={p.id} href={manageHref} className="shrink-0 w-14 flex flex-col items-center gap-1.5">
@@ -261,7 +258,7 @@ export function PlayersStrip({
                 <span className="absolute bottom-0 start-0 w-3 h-3 rounded-full bg-positive ring-2 ring-bg" />
               )}
             </span>
-            <span className="text-xs text-text-secondary truncate max-w-full">{p.name}</span>
+            <span className="text-sm text-text-secondary truncate max-w-full">{p.name}</span>
           </Link>
         ))}
       </div>

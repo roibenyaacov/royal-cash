@@ -6,7 +6,7 @@ import { buildBoard, pickHotPlayer, summarizeNight, type Night } from '@/lib/dis
 
 // Development only: the real group home, filled with made-up data, so the
 // design can be reviewed without signing in. Never served in production.
-// /dev-preview/home?state=idle|live|both|new&groups=1|2&table=1
+// /dev-preview/home?state=idle|live|both|new&groups=1|2&table=1&elsewhere=1
 
 const names = ['רועי', 'דני', 'אבי', 'יוסי', 'משה', 'עידו', 'גל', 'טל', 'שחר', 'נדב']
 const players: HomePlayer[] = names.map((name, i) => ({
@@ -24,6 +24,8 @@ const n = (gameId: string, date: string, kind: Night['kind'], results: [number, 
   results: results.map(([p, net, buyIn]) => ({ playerId: `p${p}`, net, buyIn })),
 })
 
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+
 // Newest first.
 const nights: Night[] = [
   n('g9', '2026-12-14', 'cash', [[1, 420, 200], [0, 150, 200], [2, -230, 300], [3, -190, 250], [4, -150, 150], [5, 0, 100]]),
@@ -37,10 +39,10 @@ const nights: Night[] = [
 export default async function HomePreview({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string; groups?: string; table?: string }>
+  searchParams: Promise<{ state?: string; groups?: string; table?: string; elsewhere?: string }>
 }) {
   if (process.env.NODE_ENV === 'production') notFound()
-  const { state = 'idle', groups = '2', table = '0' } = await searchParams
+  const { state = 'idle', groups = '2', table = '0', elsewhere = '0' } = await searchParams
 
   if (state === 'new') {
     return (
@@ -57,7 +59,7 @@ export default async function HomePreview({
     group: { id: 'preview-group', name: 'Poker Night' },
     chips: [
       { id: 'preview-group', name: 'Poker Night', live },
-      ...(groups === '2' ? [{ id: 'preview-other', name: 'החבר׳ה מהמילואים', live: false }] : []),
+      ...(groups === '2' ? [{ id: 'preview-other', name: 'החבר׳ה מהמילואים', live: elsewhere === '1' }] : []),
     ],
     lastNightDate: '2026-12-14',
     players,
@@ -68,7 +70,7 @@ export default async function HomePreview({
             gameId: 'preview-live',
             kind: 'cash' as const,
             currency: 'ILS' as const,
-            createdAt: '2026-12-21T18:05:00.000Z',
+            createdAt: ago(155),
             snapshot: { playerCount: 7, pot: 1250 },
             seatedIds: ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6'],
           }]
@@ -78,13 +80,17 @@ export default async function HomePreview({
             gameId: 'preview-tour',
             kind: 'tournament' as const,
             currency: 'ILS' as const,
-            createdAt: '2026-12-21T18:40:00.000Z',
+            createdAt: ago(120),
             snapshot: { playerCount: 9, pot: 900 },
             seatedIds: ['p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9'],
           }]
         : []),
     ],
-    liveElsewhere: null,
+    liveIds: [],
+    liveElsewhere:
+      elsewhere === '1'
+        ? [{ gameId: 'preview-far', groupId: 'preview-other', groupName: 'החבר׳ה מהמילואים' }]
+        : [],
     board: table === '1' ? buildBoard(cash) : null,
     boardNights: cash.length,
     hot: pickHotPlayer(cash),

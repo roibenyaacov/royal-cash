@@ -29,7 +29,7 @@ export function Reveal({
 export function SectionTitle({ title, action }: { title: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between px-1 mb-2.5">
-      <h2 className="text-xs font-semibold text-text-muted uppercase tracking-wider">{title}</h2>
+      <h2 className="text-sm font-semibold text-text-secondary">{title}</h2>
       {action}
     </div>
   )
@@ -67,7 +67,7 @@ export function FormBars({ form, small = false }: { form: number[]; small?: bool
   const tall = small ? 12 : 18
   const short = small ? 6 : 9
   return (
-    <div className="flex items-end gap-[3px]" style={{ height: tall }} dir="ltr" aria-hidden>
+    <div className="w-fit flex items-end gap-[3px]" style={{ height: tall }} dir="ltr" aria-hidden>
       {form.map((net, i) => (
         <span
           key={i}
