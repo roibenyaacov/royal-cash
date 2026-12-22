@@ -10,7 +10,7 @@ import {
   getLiveGameSnapshot,
   type GroupSummary,
 } from '@/lib/db/home'
-import { buildBoard, pickHotPlayer, summarizeNight, type Night } from '@/lib/display/home-board'
+import { buildBoard, summarizeNight, type Night } from '@/lib/display/home-board'
 import { HOME_GROUP_COOKIE } from '@/components/home/group-chips'
 import type { HomePlayer } from '@/components/home/group-stats'
 import GroupsClient, { type HomeData } from './groups-client'
@@ -64,7 +64,7 @@ export default async function GroupsPage() {
 
   const [players, nights, liveDetails] = await Promise.all([
     getGroupPlayers(supabase, group.id).catch(() => [] as Player[]),
-    getGroupNights(supabase, group.id).catch(() => [] as Night[]),
+    getGroupNights(supabase, group.id).catch(() => ({ recent: [] as Night[], cash: [] as Night[] })),
     Promise.all(
       liveHere.map(async (g) => {
         if (g.kind === 'tournament') {
@@ -94,15 +94,11 @@ export default async function GroupsPage() {
   // Results can name a one-night player the roster no longer lists.
   const rosterIds = new Set(players.map((p) => p.id))
   const missing = Array.from(
-    new Set(nights.flatMap((n) => n.results.map((r) => r.playerId)).filter((id) => !rosterIds.has(id))),
+    new Set([...nights.recent, ...nights.cash].flatMap((n) => n.results.map((r) => r.playerId)).filter((id) => !rosterIds.has(id))),
   )
   const others = missing.length
     ? await getPlayersByIds(supabase, missing).catch(() => [] as Player[])
     : []
-
-  // The group table and the hot streak count cash nights; tournaments are
-  // shown in the recent nights but scored apart.
-  const cashNights = nights.filter((n) => n.kind === 'cash')
 
   const showTable = group.show_group_table ?? false
 
@@ -123,10 +119,10 @@ export default async function GroupsPage() {
       groupId: g.group_id,
       groupName: groups.find((o) => o.id === g.group_id)?.name ?? '',
     })),
-    board: showTable ? buildBoard(cashNights) : null,
-    boardNights: cashNights.length,
-    hot: pickHotPlayer(cashNights),
-    recent: nights.slice(0, 6).map(summarizeNight),
+    // The table counts cash nights only; tournaments are scored apart.
+    board: showTable ? buildBoard(nights.cash) : null,
+    boardNights: nights.cash.length,
+    recent: nights.recent.map(summarizeNight),
   }
 
   return <GroupsClient initialGroups={groups} firstName={firstName} home={home} />

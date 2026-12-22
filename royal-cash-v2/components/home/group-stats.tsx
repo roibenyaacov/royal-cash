@@ -3,9 +3,9 @@
 import Link from 'next/link'
 import { useLocale } from '@/lib/i18n/locale-context'
 import { PlayerAvatar } from '@/components/games/player-avatar'
-import type { BoardRow, HotPlayer, NightSummary } from '@/lib/display/home-board'
+import type { BoardRow, NightSummary } from '@/lib/display/home-board'
 import type { Currency } from '@/lib/domain/types'
-import { FormBars, money, SectionTitle } from './home-bits'
+import { FormBars, money, SectionTitle, TrophyIcon } from './home-bits'
 
 export type HomePlayer = {
   id: string
@@ -19,53 +19,6 @@ export type HomePlayer = {
 function Avatar({ p, size }: { p: HomePlayer | undefined; size: number }) {
   if (!p) return <span className="rounded-full bg-surface-elevated" style={{ width: size, height: size }} />
   return <PlayerAvatar playerId={p.avatarSeed} imageUrl={p.imageUrl} name={p.name} size={size} />
-}
-
-// ---------------------------------------------------------------------------
-// Who is on fire: the best run over the last three nights.
-// ---------------------------------------------------------------------------
-export function HotPlayerCard({
-  hot,
-  player,
-  currency,
-}: {
-  hot: HotPlayer
-  player: HomePlayer | undefined
-  currency: Currency
-}) {
-  const { t } = useLocale()
-  const symbol = t.currency[currency] ?? '₪'
-  return (
-    <section>
-      <SectionTitle title={<>🔥 {t.home.onFire}</>} />
-      <div
-        className="rounded-2xl border border-orange-400/35 p-4 flex items-center gap-3.5"
-        style={{
-          background:
-            'linear-gradient(120deg, rgba(248,113,113,0.10), rgba(251,191,36,0.06) 45%, #1a1a1a 75%)',
-        }}
-      >
-        <span className="relative shrink-0 rounded-full p-[3px]" style={{ background: 'conic-gradient(#f97316, #fbbf24, #f97316)' }}>
-          <span className="block rounded-full ring-[3px] ring-surface">
-            <Avatar p={player} size={54} />
-          </span>
-          <span className="home-flame absolute -bottom-1 -start-1 text-[20px]" aria-hidden>🔥</span>
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[17px] font-semibold text-text-primary truncate">{player?.name ?? '—'}</p>
-          <p className="text-sm text-text-secondary truncate">
-            {t.home.lastThree}
-          </p>
-          <div className="mt-1.5">
-            <FormBars form={hot.form} />
-          </div>
-        </div>
-        <p dir="ltr" className="shrink-0 text-xl font-bold text-positive tabular-nums">
-          {money(hot.net, symbol, true)}
-        </p>
-      </div>
-    </section>
-  )
 }
 
 // ---------------------------------------------------------------------------
@@ -196,10 +149,10 @@ export function RecentNights({
                 </span>
               </div>
               <div className="flex items-center gap-2.5 mt-3">
-                <Avatar p={w} size={36} />
+                {n.shared && !w ? <TrophyIcon className="w-9 h-9 p-1.5 text-accent" /> : <Avatar p={w} size={36} />}
                 <div className="min-w-0">
                   <p className="text-[15px] font-medium text-text-primary truncate">
-                    {w ? `🏆 ${w.name}` : t.home.noWinner}
+                    {w ? `🏆 ${w.name}` : n.shared ? t.tour.deal.split : t.home.noWinner}
                   </p>
                   {n.winnerNet > 0 && (
                     <p dir="ltr" className="text-sm font-bold text-positive tabular-nums text-end">

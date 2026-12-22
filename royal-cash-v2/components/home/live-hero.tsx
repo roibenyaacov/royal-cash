@@ -9,7 +9,7 @@ import { getLiveGameSnapshot, type LiveGameSnapshot } from '@/lib/db/home'
 import { runningTime } from '@/lib/display/home'
 import { PlayerAvatar } from '@/components/games/player-avatar'
 import type { Currency } from '@/lib/domain/types'
-import { CardsIcon, Chevron, GOLD, money, useCountUp } from './home-bits'
+import { CashIcon, Chevron, GOLD, money, useCountUp } from './home-bits'
 
 export type HeroPlayer = { id: string; avatarSeed: string; imageUrl: string | null; name: string }
 
@@ -64,7 +64,7 @@ export function LiveHero({
   const href = `/groups/${groupId}/games/${gameId}`
   const label = (
     <span className="flex items-center gap-1.5 text-sm text-text-secondary">
-      <CardsIcon className="w-4 h-4 text-accent" />
+      <CashIcon className="w-4 h-4 text-positive" />
       {t.home.cashTable}
     </span>
   )

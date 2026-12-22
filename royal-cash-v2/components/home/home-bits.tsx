@@ -40,11 +40,12 @@ export function useCountUp(value: number, duration = 1100, initial = 0) {
   const [shown, setShown] = useState(initial)
   const from = useRef(initial)
   useEffect(() => {
+    const length = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : duration
     const start = from.current
     const t0 = performance.now()
     let raf = 0
     const step = (now: number) => {
-      const p = Math.min(1, (now - t0) / duration)
+      const p = Math.min(1, (now - t0) / length)
       const eased = 1 - Math.pow(1 - p, 3)
       setShown(Math.round(start + (value - start) * eased))
       if (p < 1) raf = requestAnimationFrame(step)
@@ -87,15 +88,18 @@ export function Chevron({ className = '' }: { className?: string }) {
   )
 }
 
-export function CardsIcon({ className = 'w-6 h-6' }: { className?: string }) {
+/** Banknotes: a cash table. */
+export function CashIcon({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
-      <rect x="3" y="5" width="11" height="15" rx="2" transform="rotate(-12 8.5 12.5)" />
-      <rect x="10" y="4" width="11" height="15" rx="2" />
+      <rect x="2" y="5" width="16.5" height="10.5" rx="2" />
+      <circle cx="10.25" cy="10.25" r="2.4" />
+      <path d="M22 9v8a2 2 0 0 1-2 2H6.5" />
     </svg>
   )
 }
 
+/** A cup: a tournament. */
 export function TrophyIcon({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>

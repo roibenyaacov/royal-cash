@@ -18,10 +18,13 @@ sql -f supabase_shim.sql
 for f in ../migrations/0*.sql; do
   # Cash games that exist before 041 must come out of it untouched.
   if [[ $f == *041_* ]]; then sql -f cash_before_041.sql; fi
+  # A group from before 043, still with its table off.
+  if [[ $f == *043_* ]]; then sql -f cash_after_041.sql -c "INSERT INTO auth.users(id, email) VALUES ('00000000-0000-0000-0000-0000000000e7', 'old@x'); INSERT INTO public.profiles(id, full_name) VALUES ('00000000-0000-0000-0000-0000000000e7', 'old') ON CONFLICT DO NOTHING; INSERT INTO public.groups(id, name, owner_id) VALUES ('00000000-0000-0000-0000-0000000000e8', 'Old', '00000000-0000-0000-0000-0000000000e7')"; fi
   sql -1 -f "$f" >/dev/null || { echo "failed: $f"; exit 1; }
 done
-sql -f cash_after_041.sql
 sql -1 -f ../migrations/041_tournament_actions.sql   # safe to re-run
 sql -1 -f ../migrations/042_evening_settlement.sql
-sql -f tournaments.test.sql -f evening.test.sql
+sql -f group_table.test.sql
+sql -1 -f ../migrations/044_tournament_deal.sql
+sql -f tournaments.test.sql -f evening.test.sql -f deal.test.sql
 ./concurrency.sh "$DIR"

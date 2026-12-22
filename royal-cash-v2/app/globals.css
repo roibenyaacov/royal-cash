@@ -162,27 +162,13 @@ input[type='number'] {
   animation: home-ping 1.8s infinite;
 }
 
-@keyframes home-flame {
-  0%,
-  100% {
-    transform: scale(1) rotate(-4deg);
-  }
-  50% {
-    transform: scale(1.15) rotate(4deg);
-  }
-}
-.home-flame {
-  animation: home-flame 1.4s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .home-reveal {
     animation: none;
     opacity: 1;
   }
   .home-shine,
-  .home-ping,
-  .home-flame {
+  .home-ping {
     animation: none;
   }
 }

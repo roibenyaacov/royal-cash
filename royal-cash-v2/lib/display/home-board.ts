@@ -1,5 +1,5 @@
-// The numbers behind the group home: the group table, who is on fire, and a
-// line per recent night. Pure, so the server and the tests share it.
+// The numbers behind the group home: the group table and a line per
+// recent night. Pure, so the server and the tests share it.
 
 export type NightPlayerResult = {
   playerId: string
@@ -14,6 +14,11 @@ export type Night = {
   date: string
   kind: 'cash' | 'tournament'
   results: NightPlayerResult[]
+  /**
+   * Who a tournament says won it, or null when the last ones split the money
+   * and named nobody. A cash night has none: the biggest profit wins.
+   */
+  winnerId?: string | null
 }
 
 export type BoardRow = {
@@ -26,20 +31,14 @@ export type BoardRow = {
   streak: number
 }
 
-export type HotPlayer = {
-  playerId: string
-  /** Sum of their last three nights. */
-  net: number
-  streak: number
-  form: number[]
-}
-
 export type NightSummary = {
   gameId: string
   date: string
   kind: Night['kind']
   winnerId: string | null
   winnerNet: number
+  /** A tournament that ended in a split, with no winner. */
+  shared: boolean
   pot: number
   players: number
 }
@@ -77,38 +76,22 @@ export function buildBoard(nights: Night[]): BoardRow[] {
     .sort((a, b) => b.net - a.net || b.nights - a.nights)
 }
 
-/**
- * Who is on fire: the best total over each player's last three nights, among
- * players who were in at least one of the group's last three nights. Null when
- * nobody is up, so the card never celebrates a loss.
- */
-export function pickHotPlayer(nights: Night[]): HotPlayer | null {
-  const recent = new Set(nights.slice(0, 3).flatMap((n) => n.results.map((r) => r.playerId)))
-  let best: HotPlayer | null = null
-  for (const [playerId, nets] of perPlayer(nights)) {
-    if (!recent.has(playerId)) continue
-    const last3 = nets.slice(-3)
-    const net = last3.reduce((a, b) => a + b, 0)
-    const streak = streakOf(nets)
-    if (net <= 0) continue
-    if (!best || net > best.net || (net === best.net && streak > best.streak)) {
-      best = { playerId, net, streak, form: nets.slice(-5) }
-    }
-  }
-  return best
-}
-
 export function summarizeNight(night: Night): NightSummary {
-  let winner: NightPlayerResult | null = null
-  for (const r of night.results) {
-    if (!winner || r.net > winner.net) winner = r
-  }
+  const named = night.winnerId
+  const winner =
+    named !== undefined
+      ? night.results.find((r) => r.playerId === named)
+      : night.results.reduce<NightPlayerResult | undefined>(
+          (best, r) => (r.net > 0 && (!best || r.net > best.net) ? r : best),
+          undefined,
+        )
   return {
     gameId: night.gameId,
     date: night.date,
     kind: night.kind,
-    winnerId: winner && winner.net > 0 ? winner.playerId : null,
-    winnerNet: winner && winner.net > 0 ? winner.net : 0,
+    winnerId: winner?.playerId ?? null,
+    winnerNet: Math.max(0, winner?.net ?? 0),
+    shared: named === null,
     pot: night.results.reduce((sum, r) => sum + r.buyIn, 0),
     players: night.results.length,
   }

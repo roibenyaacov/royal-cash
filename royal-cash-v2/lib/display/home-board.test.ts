@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildBoard, pickHotPlayer, summarizeNight, type Night } from './home-board'
+import { buildBoard, summarizeNight, type Night } from './home-board'
 
 const night = (gameId: string, results: [string, number, number?][]): Night => ({
   gameId,
@@ -34,23 +34,6 @@ describe('buildBoard', () => {
   })
 })
 
-describe('pickHotPlayer', () => {
-  it('takes the best of the last three nights, not all time', () => {
-    const hot = pickHotPlayer(nights)!
-    expect(hot.playerId).toBe('dani')
-    expect(hot.net).toBe(500)
-    expect(hot.streak).toBe(3)
-  })
-
-  it('is null when nobody is up', () => {
-    expect(pickHotPlayer([night('g', [['a', -10], ['b', -20]])])).toBeNull()
-  })
-
-  it('is null with no nights', () => {
-    expect(pickHotPlayer([])).toBeNull()
-  })
-})
-
 describe('summarizeNight', () => {
   it('finds the winner and the pot', () => {
     expect(summarizeNight(night('g', [['a', -50, 150], ['b', 120, 100], ['c', -70, 200]]))).toMatchObject({
@@ -63,5 +46,11 @@ describe('summarizeNight', () => {
 
   it('has no winner when nobody was up', () => {
     expect(summarizeNight(night('g', [['a', 0], ['b', 0]])).winnerId).toBeNull()
+  })
+
+  it('takes a tournament at its word', () => {
+    const split = night('g', [['a', 300], ['b', 100], ['c', -400]])
+    expect(summarizeNight({ ...split, winnerId: 'b' })).toMatchObject({ winnerId: 'b', winnerNet: 100, shared: false })
+    expect(summarizeNight({ ...split, winnerId: null })).toMatchObject({ winnerId: null, winnerNet: 0, shared: true })
   })
 })

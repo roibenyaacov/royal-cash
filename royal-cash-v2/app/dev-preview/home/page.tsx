@@ -4,7 +4,7 @@ import GroupsClient, { type HomeData } from '@/app/(protected)/groups/groups-cli
 import type { HomePlayer } from '@/components/home/group-stats'
 import { buildLevels } from '@/lib/tournament/structure'
 import type { TournamentState } from '@/lib/tournament/types'
-import { buildBoard, pickHotPlayer, summarizeNight, type Night } from '@/lib/display/home-board'
+import { buildBoard, summarizeNight, type Night } from '@/lib/display/home-board'
 
 // Development only: the real group home, filled with made-up data, so the
 // design can be reviewed without signing in. Never served in production.
@@ -96,7 +96,7 @@ export default async function HomePreview({
     )
   }
 
-  const cash = nights.filter((x) => x.kind === 'cash')
+  const cash = nights.filter((x) => x.kind === 'cash').slice(0, 5)
   const live = state === 'live' || state === 'both'
   const home: HomeData = {
     group: { id: 'preview-group', name: 'Poker Night' },
@@ -129,7 +129,6 @@ export default async function HomePreview({
         : [],
     board: table === '1' ? buildBoard(cash) : null,
     boardNights: cash.length,
-    hot: pickHotPlayer(cash),
     recent: nights.slice(0, 5).map(summarizeNight),
   }
 

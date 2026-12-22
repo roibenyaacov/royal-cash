@@ -21,7 +21,6 @@ import { LiveHero } from '@/components/home/live-hero'
 import { TournamentHero } from '@/components/home/tournament-hero'
 import {
   GroupBoard,
-  HotPlayerCard,
   PlayersStrip,
   RecentNights,
   type HomePlayer,
@@ -29,7 +28,7 @@ import {
 import { Chevron, GOLD, Reveal } from '@/components/home/home-bits'
 import { useLiveGamesWatch } from '@/hooks/use-live-games-watch'
 import { greetingKey } from '@/lib/display/home'
-import type { BoardRow, HotPlayer, NightSummary } from '@/lib/display/home-board'
+import type { BoardRow, NightSummary } from '@/lib/display/home-board'
 import type { LiveGameSnapshot } from '@/lib/db/home'
 import type { TournamentState } from '@/lib/tournament/types'
 import type { Currency, Group } from '@/lib/domain/types'
@@ -59,7 +58,6 @@ export type HomeData = {
   /** Null when the group keeps its table off the home (a group setting). */
   board: BoardRow[] | null
   boardNights: number
-  hot: HotPlayer | null
   recent: NightSummary[]
 }
 
@@ -87,7 +85,7 @@ export default function GroupsClient({
   const [saving, setSaving] = useState(false)
   const [newBuyIn, setNewBuyIn] = useState('50')
   const [membersCanRemove, setMembersCanRemove] = useState(true)
-  const [showGroupTable, setShowGroupTable] = useState(false)
+  const [showGroupTable, setShowGroupTable] = useState(true)
   const parsedBuyIn = parseInt(newBuyIn, 10)
   const buyInValid = Number.isInteger(parsedBuyIn) && parsedBuyIn > 0
 
@@ -301,12 +299,6 @@ export default function GroupsClient({
             </Reveal>
           )}
         </div>
-
-        {home.hot && (
-          <Reveal index={step++}>
-            <HotPlayerCard hot={home.hot} player={byId.get(home.hot.playerId)} currency="ILS" />
-          </Reveal>
-        )}
 
         {home.board && (
           <Reveal index={step++}>

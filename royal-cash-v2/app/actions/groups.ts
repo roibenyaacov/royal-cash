@@ -45,11 +45,11 @@ export async function createGroupAction(
       membersCanRemovePlayers: settings.membersCanRemovePlayers,
     },
   )
-  if (settings?.showGroupTable) {
-    // A separate call: the group is made either way, and the table can be
-    // turned on later from the settings if this one fails.
-    const shown = await setGroupShowTable(supabase, group.id, true)
-    if (shown.success) group.show_group_table = true
+  if (settings?.showGroupTable === false) {
+    // On unless turned off here. A separate call: the group is made either way,
+    // and the table can be turned off later in the settings if this one fails.
+    const hidden = await setGroupShowTable(supabase, group.id, false)
+    if (hidden.success) group.show_group_table = false
   }
 
   const { data: profile } = await supabase
