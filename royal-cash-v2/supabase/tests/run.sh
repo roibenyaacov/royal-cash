@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Runs every migration and then the database tests on a throwaway local
+# Postgres 16. Never touches a real project.
+#   supabase/tests/run.sh        (as root it runs the server as "postgres")
+set -euo pipefail
+cd "$(dirname "$0")"
+BIN=${PG_BIN:-/usr/lib/postgresql/16/bin}
+DIR=$(mktemp -d /tmp/rc-pgtest.XXXXXX)
+as_pg() { if [ "$(id -u)" = 0 ]; then su postgres -c "$1"; else bash -c "$1"; fi; }
+if [ "$(id -u)" = 0 ]; then chown postgres "$DIR"; fi
+trap 'as_pg "$BIN/pg_ctl -D $DIR/data -m immediate stop" >/dev/null 2>&1 || true; rm -rf "$DIR"' EXIT
+
+as_pg "$BIN/initdb -D $DIR/data -U postgres -A trust -E UTF8" >/dev/null
+as_pg "$BIN/pg_ctl -D $DIR/data -o '-k $DIR -c listen_addresses= -c wal_level=logical' -l $DIR/log -w start" >/dev/null
+sql() { PGOPTIONS='-c client_min_messages=warning' psql -h "$DIR" -U postgres -d postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
+
+sql -f supabase_shim.sql
+for f in ../migrations/0*.sql; do
+  # Cash games that exist before 041 must come out of it untouched.
+  if [[ $f == *041_* ]]; then sql -f cash_before_041.sql; fi
+  sql -1 -f "$f" >/dev/null || { echo "failed: $f"; exit 1; }
+done
+sql -f cash_after_041.sql
+sql -1 -f ../migrations/041_tournament_actions.sql   # safe to re-run
+sql -f tournaments.test.sql
+./concurrency.sh "$DIR"
