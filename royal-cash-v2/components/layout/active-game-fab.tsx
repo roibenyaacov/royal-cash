@@ -100,7 +100,9 @@ export function ActiveGameFab() {
   // The home screen shows the same game in its "playing now" card.
   const onHome = pathname === '/groups'
 
-  if (!current || insideCurrent || onHome) return null
+  // It would sit on top of the button that opens the tournament.
+  const onSetup = pathname.endsWith('/tournaments/new')
+  if (!current || insideCurrent || onHome || onSetup) return null
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
