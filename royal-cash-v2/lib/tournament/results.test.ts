@@ -79,6 +79,33 @@ describe('tournament results', () => {
   })
 })
 
+describe('a split', () => {
+  const player = (player_id: string, entries: number, place: number | null) =>
+    ({ player_id, entries, place, out: place != null, busted_at: null }) as TournamentPlayer
+  const base = {
+    game_id: 'g', name: 'x', currency: 'ILS' as const, buy_in: 100, prizes: [350, 210, 140],
+    players: [player('a', 2, null), player('b', 1, null), player('c', 1, 3), player('d', 3, 4)],
+    deal: { prizes: [{ player_id: 'a', amount: 260 }, { player_id: 'b', amount: 300 }], winner_id: null as string | null },
+  }
+  it('gives each one what they agreed on, and the rest their place', () => {
+    expect(placeRows(base).map((r) => [r.playerId, r.place, r.prize, r.net])).toEqual([
+      ['b', null, 300, 200], ['a', null, 260, 60], ['c', 3, 140, 40], ['d', 4, 0, -300],
+    ])
+    const { results, errors } = settleTournament(base, [], [])
+    expect(errors).toEqual([])
+    expect(results.reduce((s, r) => s + r.final_balance, 0)).toBe(0)
+  })
+  it('puts a named winner first', () => {
+    const rows = placeRows({ ...base, deal: { ...base.deal, winner_id: 'a' } })
+    expect(rows.slice(0, 2).map((r) => [r.playerId, r.place, r.prize])).toEqual([['a', 1, 260], ['b', null, 300]])
+  })
+  it('says so in the message', () => {
+    const text = tournamentText(base, [], new Map([['a', 'דני'], ['b', 'מאיה'], ['c', 'אורן'], ['d', 'גיא']]))
+    expect(text).toContain('חלוקה')
+    expect(text).not.toContain('1.')
+  })
+})
+
 describe('breaks and pauses in the results', () => {
   const T = Date.parse('2026-12-24T18:30:00Z')
   const MIN = 60_000

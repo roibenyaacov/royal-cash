@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Game } from '@/lib/domain/types'
 import { getMyActiveGames } from '@/lib/db/games'
+import { byDeal } from '@/lib/tournament/deal'
 import type {
+  TournamentDeal,
   TournamentDisplay,
   TournamentEvent,
   TournamentLevel,
@@ -128,24 +130,61 @@ export const undoEvent = (supabase: SupabaseClient, gameId: string, commandId: s
 export const finishTournament = (supabase: SupabaseClient, gameId: string, commandId: string) =>
   call<TournamentState>(supabase, 'finish_tournament', { p_game_id: gameId, p_command_id: commandId })
 
-/** Who won each finished tournament: the one player who never went out. */
-export async function getTournamentWinners(
+export const finishWithDeal = (
   supabase: SupabaseClient,
-  games: Game[],
-): Promise<Map<string, string>> {
-  const ids = games.filter((g) => g.kind === 'tournament').map((g) => g.id)
-  if (ids.length === 0) return new Map()
-  const [seated, busts] = await Promise.all([
+  gameId: string,
+  commandId: string,
+  deal: TournamentDeal,
+) =>
+  call<TournamentState>(supabase, 'finish_tournament_deal', {
+    p_game_id: gameId,
+    p_command_id: commandId,
+    p_prizes: deal.prizes,
+    p_winner_id: deal.winner_id,
+  })
+
+export type TournamentOutcome = {
+  /** Null when the last ones split the money and named nobody. */
+  winnerId: string | null
+  /** Those who split the money; empty when it was played to the end. */
+  split: string[]
+  /** Everyone by place, best first. Those who split come first, most money first. */
+  order: string[]
+}
+
+/** How each finished tournament ended. */
+export async function getTournamentOutcomes(
+  supabase: SupabaseClient,
+  ids: string[],
+): Promise<Map<string, TournamentOutcome>> {
+  // A page of answers is 1000 rows at most, so a long history is read in parts.
+  const parts = Array.from({ length: Math.ceil(ids.length / 25) }, (_, i) => ids.slice(i * 25, i * 25 + 25))
+  const maps = await Promise.all(parts.map((part) => readOutcomes(supabase, part)))
+  return new Map(maps.flatMap((m) => [...m]))
+}
+
+async function readOutcomes(supabase: SupabaseClient, ids: string[]): Promise<Map<string, TournamentOutcome>> {
+  const [tours, seated, busts] = await Promise.all([
+    // Every column: `deal` is there only once migration 044 is.
+    supabase.from('tournaments').select('*').in('game_id', ids).eq('state', 'finished'),
     supabase.from('game_players').select('game_id, player_id').in('game_id', ids),
-    supabase.from('tournament_busts').select('game_id, player_id').in('game_id', ids),
+    supabase.from('tournament_busts').select('game_id, player_id, seq').in('game_id', ids),
   ])
-  if (seated.error) throw seated.error
-  if (busts.error) throw busts.error
-  const out = new Set((busts.data ?? []).map((b) => `${b.game_id}:${b.player_id}`))
+  for (const { error } of [tours, seated, busts]) if (error) throw error
   return new Map(
-    (seated.data ?? [])
-      .filter((p) => !out.has(`${p.game_id}:${p.player_id}`))
-      .map((p) => [p.game_id as string, p.player_id as string]),
+    (tours.data ?? []).map((tour): [string, TournamentOutcome] => {
+      const out = (busts.data ?? [])
+        .filter((b) => b.game_id === tour.game_id)
+        .sort((a, b) => b.seq - a.seq)
+        .map((b) => b.player_id as string)
+      const left = (seated.data ?? [])
+        .filter((p) => p.game_id === tour.game_id && !out.includes(p.player_id))
+        .map((p) => p.player_id as string)
+      const deal = (tour.deal ?? null) as TournamentDeal | null
+      if (!deal) return [tour.game_id, { winnerId: left[0] ?? null, split: [], order: [...left, ...out] }]
+      const split = byDeal(deal)
+      return [tour.game_id, { winnerId: deal.winner_id, split, order: [...split, ...out] }]
+    }),
   )
 }
 

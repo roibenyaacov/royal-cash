@@ -10,13 +10,15 @@ import {
 } from '@/lib/calculations/summary'
 import { validateGameForClose, type ValidationError } from '@/lib/calculations/validation'
 import { actualStarts } from './clock'
+import { byDeal } from './deal'
 import type { TournamentEvent, TournamentState } from './types'
 
 const MINUTE = 60_000
 
 export type PlaceRow = {
   playerId: string
-  place: number
+  /** Null for those who split the money without a winner between them. */
+  place: number | null
   entries: number
   paid: number
   prize: number
@@ -26,16 +28,21 @@ export type PlaceRow = {
 
 /** Everyone by place, with what they paid and won. The prizes are the server's. */
 export function placeRows(
-  state: Pick<TournamentState, 'players' | 'prizes' | 'buy_in'>,
+  state: Pick<TournamentState, 'players' | 'prizes' | 'buy_in' | 'deal'>,
 ): PlaceRow[] {
+  const split = state.deal ? byDeal(state.deal) : []
+  const agreed = new Map(state.deal?.prizes.map((p) => [p.player_id, p.amount]))
   return state.players
     .map((p) => {
-      const place = p.place ?? 1
+      const dealt = agreed.get(p.player_id)
+      const place = dealt == null ? (p.place ?? 1) : p.player_id === state.deal?.winner_id ? 1 : null
       const paid = p.entries * state.buy_in
-      const prize = state.prizes[place - 1] ?? 0
-      return { playerId: p.player_id, place, entries: p.entries, paid, prize, net: prize - paid }
+      const prize = dealt ?? state.prizes[place! - 1] ?? 0
+      const row = { playerId: p.player_id, place, entries: p.entries, paid, prize, net: prize - paid }
+      return { row, order: dealt == null ? split.length + place! : split.indexOf(p.player_id) }
     })
-    .sort((a, b) => a.place - b.place)
+    .sort((a, b) => a.order - b.order)
+    .map((x) => x.row)
 }
 
 export function byExpense(participants: ExpenseParticipant[]): Map<string, ExpenseParticipant[]> {
@@ -55,7 +62,7 @@ export type TournamentSettlement = {
  * cash table: entries are what a player put in, the prize is what they left with.
  */
 export function settleTournament(
-  state: Pick<TournamentState, 'game_id' | 'players' | 'prizes' | 'buy_in'>,
+  state: Pick<TournamentState, 'game_id' | 'players' | 'prizes' | 'buy_in' | 'deal'>,
   expenses: Expense[],
   participants: ExpenseParticipant[],
 ): TournamentSettlement {
@@ -136,11 +143,14 @@ export function stopMinutes(all: Stop[], kind: Stop['kind']): number {
 export function prizeLines(rows: PlaceRow[], names: Map<string, string>, symbol: string): string[] {
   return rows
     .filter((r) => r.prize > 0)
-    .map((r) => `${r.place}. ${rtlName(names.get(r.playerId) ?? '')} – ${r.prize}${symbol}`)
+    .map((r) => `${r.place == null ? '•' : `${r.place}.`} ${rtlName(names.get(r.playerId) ?? '')} – ${r.prize}${symbol}`)
 }
 
+/** Said beside the title when the last ones split the money. */
+export const dealNote = (state: Pick<TournamentState, 'deal'>) => (state.deal ? ' · חלוקה' : '')
+
 export function tournamentText(
-  state: Pick<TournamentState, 'name' | 'currency' | 'players' | 'prizes' | 'buy_in'>,
+  state: Pick<TournamentState, 'name' | 'currency' | 'players' | 'prizes' | 'buy_in' | 'deal'>,
   transfers: SettlementTransfer[],
   names: Map<string, string>,
 ): string {
@@ -149,7 +159,7 @@ export function tournamentText(
     'סיכום טורניר – Royal Cash',
     rtlName(state.name),
     '',
-    '🏆 טורניר',
+    `🏆 טורניר${dealNote(state)}`,
     ...prizeLines(placeRows(state), names, symbol),
     '',
     '💸 העברות',

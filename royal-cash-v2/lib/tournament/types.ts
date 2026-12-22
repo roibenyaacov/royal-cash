@@ -15,6 +15,12 @@ export type TournamentPlayer = {
   place: number | null
 }
 
+/** How the last ones split the money, instead of playing to the end. */
+export type TournamentDeal = {
+  prizes: { player_id: string; amount: number }[]
+  winner_id: string | null
+}
+
 export type TournamentPhase = 'lobby' | 'running' | 'paused' | 'finished'
 
 /** What get_tournament_state answers with (migration 041). */
@@ -46,6 +52,8 @@ export type TournamentState = {
   entries: number
   pot: number
   prizes: number[]
+  /** Set only when it ended in a split. Missing before migration 044. */
+  deal?: TournamentDeal | null
   levels: TournamentLevel[]
   players: TournamentPlayer[]
 }
