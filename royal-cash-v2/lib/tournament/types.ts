@@ -74,6 +74,8 @@ export type TournamentDisplay =
 
 export type TournamentEvent = {
   id: number
+  /** The tap that made it; null on rows the server adds by itself. */
+  command_id: string | null
   type:
     | 'created'
     | 'start'

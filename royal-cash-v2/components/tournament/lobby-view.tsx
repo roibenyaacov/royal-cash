@@ -13,9 +13,9 @@ import { estimateFinish, formatClock, formatHour } from '@/lib/tournament/clock'
 import { dayMonth, daysUntil, weekday } from '@/lib/tournament/setup'
 import type { TournamentState } from '@/lib/tournament/types'
 import { PlayerAvatar } from '@/components/games/player-avatar'
-import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { ChevronForward } from '@/components/ui/chevron'
+import { AddPlayerSheet } from './add-player-sheet'
 import {
   ActionBar,
   blindsOf,
@@ -29,7 +29,6 @@ import {
   SectionHead,
   thousands,
 } from './bits'
-import { NewPlayerForm } from './new-player-sheet'
 import type { TourPlayer } from './tour-player'
 
 /** Before the start: what will be played, and who is in. */
@@ -156,37 +155,19 @@ export function LobbyView({
         <DashedButton onClick={() => setAdding(true)}>{t.tour.addPlayer}</DashedButton>
       </section>
 
-      <BottomSheet open={adding} onClose={() => setAdding(false)} title={t.tour.addPlayer}>
-        <div className="flex flex-col gap-5">
-          {free.length === 0 ? (
-            <p className="text-base text-text-secondary">{t.tour.everyoneIn}</p>
-          ) : (
-            <div className="grid grid-cols-4 gap-x-1 gap-y-3.5">
-              {free.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  disabled={busy != null}
-                  onClick={() => change(p.id, () => addGamePlayer(createClient(), state.game_id, p.id))}
-                  className={`min-w-0 flex flex-col items-center gap-1.5 active:scale-95 transition-transform ${busy === p.id ? 'opacity-50' : ''}`}
-                >
-                  <PlayerAvatar playerId={p.avatarSeed} imageUrl={p.imageUrl} name={p.name} size={52} />
-                  <span className="w-full truncate text-center text-[15px]">{p.name}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          <NewPlayerForm
-            groupId={groupId}
-            onAdded={async (p) => {
-              onPerson(p)
-              await addGamePlayer(createClient(), state.game_id, p.id)
-              await onChanged()
-              setAdding(false)
-            }}
-          />
-        </div>
-      </BottomSheet>
+      <AddPlayerSheet
+        open={adding}
+        onClose={() => setAdding(false)}
+        groupId={groupId}
+        free={free}
+        onPick={(id) => change(id, () => addGamePlayer(createClient(), state.game_id, id))}
+        onNew={async (p) => {
+          onPerson(p)
+          await addGamePlayer(createClient(), state.game_id, p.id)
+          await onChanged()
+          setAdding(false)
+        }}
+      />
     </>
   )
 }

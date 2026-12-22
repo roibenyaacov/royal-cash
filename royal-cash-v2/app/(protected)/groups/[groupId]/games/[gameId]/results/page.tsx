@@ -3,14 +3,23 @@ import { createClient } from '@/lib/supabase/server'
 import { getGame } from '@/lib/db/games'
 import { getPlayersByIds } from '@/lib/db/players'
 import { getGameResults, getGameSettlements } from '@/lib/db/results'
+import { getGameExpensesWithParticipants } from '@/lib/db/expenses'
+import { getTournamentEvents } from '@/lib/db/tournaments'
+import { isMerged } from '@/lib/calculations/evening'
+import { loadEvening } from '@/lib/server/evening'
+import { loadTournament } from '@/lib/server/tournament-page'
+import { SavedTournament } from '@/components/tournament/saved-tournament'
 import ResultsClient from './results-client'
 
 export default async function ResultsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ groupId: string; gameId: string }>
+  /** `own`: this game's own results, though its evening has a summary. */
+  searchParams: Promise<{ own?: string }>
 }) {
-  const { groupId, gameId } = await params
+  const [{ groupId, gameId }, { own }] = await Promise.all([params, searchParams])
   const supabase = await createClient()
 
   const [game, results, settlements] = await Promise.all([
@@ -20,6 +29,37 @@ export default async function ResultsPage({
   ])
 
   if (!game) notFound()
+
+  // A tournament that is still open ends on its own screen.
+  if (game.kind === 'tournament' && game.status === 'active') {
+    redirect(`/groups/${groupId}/games/${gameId}`)
+  }
+
+  // With another game of the same evening closed, who pays whom is worked out
+  // for both together. A game not saved yet goes straight to that summary.
+  const inEvening = game.status === 'closed' && isMerged(await loadEvening(supabase, game).catch(() => []))
+  if (inEvening && !game.finalized_at && !own) {
+    redirect(`/groups/${groupId}/games/${gameId}/evening`)
+  }
+
+  if (game.kind === 'tournament') {
+    const [{ state, players }, events, { expenses }] = await Promise.all([
+      loadTournament(supabase, game.group_id, gameId),
+      getTournamentEvents(supabase, gameId),
+      getGameExpensesWithParticipants(supabase, gameId),
+    ])
+    return (
+      <SavedTournament
+        state={state}
+        events={events}
+        players={players}
+        expenses={expenses}
+        transfers={settlements.map((s) => ({ from: s.from_player_id, to: s.to_player_id, amount: s.amount }))}
+        finalized={!!game.finalized_at}
+        inEvening={inEvening}
+      />
+    )
+  }
 
   // Resolve names for every player referenced here — including one-night
   // temporary players (is_active = false), which getGroupPlayers would drop,
@@ -48,6 +88,7 @@ export default async function ResultsPage({
       players={allPlayers}
       results={results}
       settlements={settlements}
+      inEvening={inEvening}
     />
   )
 }

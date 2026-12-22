@@ -117,6 +117,7 @@ const at = (minutes: number) => new Date(start + minutes * MIN).toISOString()
 let id = 0
 const ev = (type: TournamentEvent['type'], minutes: number, payload = {}): TournamentEvent => ({
   id: ++id,
+  command_id: null,
   type,
   payload,
   actor: null,

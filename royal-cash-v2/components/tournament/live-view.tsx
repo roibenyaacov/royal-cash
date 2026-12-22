@@ -16,6 +16,7 @@ import {
 import { autoPercents, levelNumbers, startMs } from '@/lib/tournament/structure'
 import type { TournamentEvent, TournamentState } from '@/lib/tournament/types'
 import { PlayerAvatar } from '@/components/games/player-avatar'
+import { TrophyIcon } from '@/components/home/home-bits'
 import {
   bannerText,
   blindsOf,
@@ -32,6 +33,9 @@ import type { TourPlayer } from './tour-player'
 
 export type LiveTab = 'structure' | 'players' | 'prizes' | 'log'
 
+const mainButton =
+  'w-full min-h-[52px] rounded-[10px] text-[17px] flex items-center justify-center gap-2 active:brightness-90'
+
 /** Levels listed below the current one before "more". */
 const AHEAD = 6
 
@@ -46,8 +50,14 @@ export function LiveView({
   tab,
   onTab,
   busy,
+  rebuyOpen,
   onToggle,
   onAddLevels,
+  onBust,
+  onRebuy,
+  onNewPlayer,
+  onWinner,
+  onUndo,
 }: {
   state: TournamentState
   position: ClockPosition
@@ -60,14 +70,32 @@ export function LiveView({
   tab: LiveTab
   onTab: (tab: LiveTab) => void
   busy: boolean
+  rebuyOpen: boolean
   onToggle: () => void
   onAddLevels?: () => void
+  onBust: () => void
+  /** The screen of who buys more. */
+  onRebuy: () => void
+  onNewPlayer: () => void
+  /** Only one is left: who won. */
+  onWinner: () => void
+  onUndo: (event: TournamentEvent) => void
 }) {
   const { t } = useLocale()
   const paused = state.state === 'paused'
   const { isBreak, nextLevel } = position
   const back = nextLevel ? fill(t.tour.backTo, { blinds: blindsOf(nextLevel) }) : t.tour.breakTitle
-  const banner = bannerText(t, state, position, now, back)
+  // With nothing more pressing to say, it says how long re-entry is open.
+  const banner =
+    bannerText(t, state, position, now, back) ??
+    (rebuyOpen
+      ? {
+          icon: 'clock' as const,
+          text: fill(t.tour.rebuyOpenFor, { time: ltr(formatClock(state.rebuy_close_ms! - elapsedMs)) }),
+          tone: 'warning' as const,
+        }
+      : null)
+  const decided = state.players_left === 1
   const slip = now ? slipMinutes(state.started_at, elapsedMs, now) : 0
   const shownLevel = isBreak ? nextLevel : position.level
   const face = clockFace(position)
@@ -87,7 +115,16 @@ export function LiveView({
           className={`min-h-12 px-3 rounded-xl border flex items-center gap-2 text-[15px] font-semibold tabular-nums ${toneClass[banner.tone]}`}
         >
           <Icon name={banner.icon} className="w-[18px] h-[18px]" />
-          {banner.text}
+          <span className="flex-1">{banner.text}</span>
+          {rebuyOpen && !decided && (
+            <button
+              type="button"
+              onClick={onRebuy}
+              className="-me-1.5 h-9 px-4 rounded-lg bg-warning text-black font-semibold active:brightness-90 relative after:absolute after:-inset-y-1.5 after:inset-x-0"
+            >
+              {t.tour.rebuy}
+            </button>
+          )}
         </div>
       )}
 
@@ -164,17 +201,35 @@ export function LiveView({
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={onToggle}
-        disabled={busy}
-        className={`w-full min-h-[52px] rounded-[10px] text-[17px] flex items-center justify-center gap-2 active:brightness-90 ${
-          paused ? 'bg-accent text-black font-semibold' : 'bg-surface-elevated border border-border'
-        }`}
-      >
-        <Icon name={paused ? 'play' : 'pause'} className="w-[18px] h-[18px]" />
-        {paused ? t.tour.resume : t.tour.pause}
-      </button>
+      {decided ? (
+        <button type="button" onClick={onWinner} className={`${mainButton} bg-accent text-black font-semibold`}>
+          <TrophyIcon className="w-5 h-5" />
+          {fill(t.tour.isWinner, { name: people.get(state.players.find((p) => !p.out)?.player_id ?? '')?.name ?? '' })}
+        </button>
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={onToggle}
+            disabled={busy}
+            className={`${mainButton} ${
+              paused ? 'bg-accent text-black font-semibold' : 'bg-surface-elevated border border-border'
+            }`}
+          >
+            <Icon name={paused ? 'play' : 'pause'} className="w-[18px] h-[18px]" />
+            {paused ? t.tour.resume : t.tour.pause}
+          </button>
+          <button
+            type="button"
+            onClick={onBust}
+            className={`${mainButton} ${
+              paused ? 'bg-surface-elevated border border-border' : 'bg-accent text-black font-semibold'
+            }`}
+          >
+            {rebuyOpen ? t.tour.bustOrRebuy : t.tour.bust}
+          </button>
+        </div>
+      )}
 
       <div role="tablist" className="flex rounded-lg border border-border overflow-hidden">
         {tabs.map(([key, label]) => (
@@ -197,6 +252,7 @@ export function LiveView({
         <Structure state={state} position={position} elapsedMs={elapsedMs} now={now} events={events} />
       )}
       {tab === 'players' && (
+        <>
         <div className={cardClass}>
           {[...state.players]
             .sort((a, b) => Number(a.out) - Number(b.out) || (a.place ?? 0) - (b.place ?? 0))
@@ -226,6 +282,8 @@ export function LiveView({
               )
             })}
         </div>
+        {rebuyOpen && <DashedButton onClick={onNewPlayer}>{t.tour.newPlayer}</DashedButton>}
+        </>
       )}
       {tab === 'prizes' && (
         <div className={cardClass}>
@@ -242,7 +300,7 @@ export function LiveView({
           ))}
         </div>
       )}
-      {tab === 'log' && <Log events={events} names={names} />}
+      {tab === 'log' && <Log events={events} names={names} people={people} canEdit={state.can_edit} onUndo={onUndo} />}
     </>
   )
 }
@@ -320,38 +378,73 @@ function Structure({
   )
 }
 
-function Log({ events, names }: { events: TournamentEvent[]; names: Map<string, string> }) {
+type Moved = { player_id: string; action: 'out' | 'rebuy' | 'late' | 'removed' }
+
+function Log({
+  events,
+  names,
+  people,
+  canEdit,
+  onUndo,
+}: {
+  events: TournamentEvent[]
+  names: Map<string, string>
+  people: Map<string, TourPlayer>
+  canEdit: boolean
+  onUndo: (event: TournamentEvent) => void
+}) {
   const { t } = useLocale()
   const [open, setOpen] = useState<number | null>(null)
-  const label = (e: TournamentEvent) =>
-    e.type === 'adjust'
-      ? Number(e.payload.shift_ms ?? 0) <= 0
-        ? t.tour.log.adjustMore
-        : t.tour.log.adjustLess
-      : t.tour.log[e.type]
+  const said = { out: t.tour.leavesNamed, rebuy: t.tour.boughtMore, late: t.tour.joined, removed: t.tour.entryBack }
+  const label = (e: TournamentEvent) => {
+    const moved = e.payload.players as Moved[] | undefined
+    if (moved?.length) {
+      return moved.map((p) => fill(said[p.action], { name: people.get(p.player_id)?.name ?? '' })).join(' · ')
+    }
+    if (e.type !== 'adjust') return t.tour.log[e.type]
+    return Number(e.payload.shift_ms ?? 0) <= 0 ? t.tour.log.adjustMore : t.tour.log.adjustLess
+  }
+  // A pause is taken back with the button that does the opposite, and a start
+  // only while nothing has happened since.
+  const last = events.filter((e) => !e.undone_at && e.type !== 'undo').at(-1)
+  const canUndo = (e: TournamentEvent) =>
+    !e.undone_at &&
+    !['created', 'pause', 'resume', 'finish', 'undo'].includes(e.type) &&
+    (e.type !== 'settings' || canEdit) &&
+    (e.type !== 'start' || e === last)
 
   return (
     <div className={cardClass}>
       {[...events].reverse().map((e) => {
         const who = e.actor && names.get(e.actor)
         return (
-          <button
-            key={e.id}
-            type="button"
-            aria-expanded={open === e.id}
-            onClick={() => setOpen(open === e.id ? null : e.id)}
-            className={`w-full min-h-12 px-4 py-2 flex items-center gap-3 text-start text-base active:bg-surface-elevated/60 ${
-              e.undone_at ? 'text-text-secondary line-through' : ''
-            }`}
-          >
-            <span className="flex-1">
-              {label(e)}
-              {open === e.id && who && (
-                <span className="block text-[15px] text-text-secondary">{fill(t.tour.logBy, { name: who })}</span>
-              )}
-            </span>
-            <span className="text-[15px] text-text-secondary tabular-nums">{formatHour(Date.parse(e.created_at))}</span>
-          </button>
+          <div key={e.id}>
+            <button
+              type="button"
+              aria-expanded={open === e.id}
+              onClick={() => setOpen(open === e.id ? null : e.id)}
+              className={`w-full min-h-12 px-4 py-2 flex items-center gap-3 text-start text-base active:bg-surface-elevated/60 ${
+                e.undone_at ? 'text-text-secondary line-through' : ''
+              }`}
+            >
+              <span className="flex-1">{label(e)}</span>
+              <span className="text-[15px] text-text-secondary tabular-nums">{formatHour(Date.parse(e.created_at))}</span>
+            </button>
+            {open === e.id && (who || canUndo(e)) && (
+              <div className="px-4 pb-2.5 flex items-center gap-3">
+                <span className="flex-1 text-[15px] text-text-secondary">{who && fill(t.tour.logBy, { name: who })}</span>
+                {canUndo(e) && (
+                  <button
+                    type="button"
+                    onClick={() => onUndo(e)}
+                    className="min-h-11 px-4 rounded-[10px] bg-surface-elevated border border-border text-[15px] font-semibold active:brightness-90"
+                  >
+                    {t.tour.undoAction}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         )
       })}
     </div>

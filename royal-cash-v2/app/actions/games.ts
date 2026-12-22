@@ -36,6 +36,7 @@ import {
   assertGroupMember,
   authorizeActiveGameMutation,
 } from '@/lib/server/authorize-game'
+import { isMerged, loadEvening, settleAfterClose, settleAfterReopen } from '@/lib/server/evening'
 import { calcPlayerBuyIns } from '@/lib/calculations/buy-ins'
 import { calcAllPlayerBalances } from '@/lib/calculations/balance'
 import { calcSettlements } from '@/lib/calculations/settlement'
@@ -1037,6 +1038,8 @@ export async function closeGameAction(
     throw new Error('close_failed')
   }
 
+  await settleAfterClose(supabase, game)
+
   revalidatePath(`/groups/${game.group_id}`)
   revalidatePath(`/groups/${game.group_id}/games/${gameId}`)
   revalidatePath(`/groups/${game.group_id}/games/${gameId}/results`)
@@ -1069,6 +1072,11 @@ export async function reopenGameAction(
     return { wasFinalized: false }
   }
   if (game.status !== 'closed') throw new Error('game_not_closed')
+
+  // Its evening may share one list of transfers, kept on whichever game closed
+  // last. Without this game the others need a list of their own again.
+  const evening = await loadEvening(supabase, game).catch(() => [])
+  const wasMerged = isMerged(evening)
 
   const rpc = await supabase.rpc('reopen_game_atomic', { p_game_id: gameId })
 
@@ -1123,6 +1131,13 @@ export async function reopenGameAction(
 
   const reopened = await dbGetGame(supabase, gameId)
   if (reopened?.status !== 'active') throw new Error('reopen_failed')
+
+  if (wasMerged) {
+    // The game is open either way; closing it again settles the evening too.
+    await settleAfterReopen(supabase, game).catch((err) =>
+      console.error('Failed to settle the rest of the evening:', err),
+    )
+  }
 
   revalidatePath(`/groups/${game.group_id}`)
   revalidatePath(`/groups/${game.group_id}/games/${gameId}`)

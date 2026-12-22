@@ -1,12 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useLocale } from '@/lib/i18n/locale-context'
 import { fill } from '@/lib/i18n/fill'
 import { createClient } from '@/lib/supabase/client'
 import { deleteGameAction } from '@/app/actions/games'
-import { useTournament, type SyncStatus } from '@/hooks/use-tournament'
+import { useTournament, type Outcome, type SyncStatus } from '@/hooks/use-tournament'
 import { useTournamentSound } from '@/hooks/use-tournament-sound'
 import { useWakeLock } from '@/hooks/use-wake-lock'
 import { getTournamentEvents } from '@/lib/db/tournaments'
@@ -18,11 +18,15 @@ import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { HeaderIconButton } from '@/components/ui/header-icon-button'
+import { AddPlayerSheet } from './add-player-sheet'
 import { blindsOf, cardClass, cash, errorText, Icon, StepperRow, type IconName } from './bits'
 import { BigClock, useWindowSize } from './big-clock'
+import { BustSheet, WinnerSheet } from './bust-sheet'
+import { FinishedView } from './finished-view'
 import { LevelsSheet } from './levels-sheet'
 import { LiveView, type LiveTab } from './live-view'
 import { LobbyActions, LobbyView } from './lobby-view'
+import { RebuyView } from './rebuy-view'
 import { TvSheet } from './tv-sheet'
 import type { TourPlayer } from './tour-player'
 
@@ -52,7 +56,7 @@ export function TournamentScreen({
 }) {
   const { t } = useLocale()
   const router = useRouter()
-  const { state: live, status, gone, busy, clock, refresh, clockAction, update } = useTournament(
+  const { state: live, status, gone, busy, clock, refresh, clockAction, update, people: act } = useTournament(
     initial.game_id,
     initial,
   )
@@ -68,10 +72,31 @@ export function TournamentScreen({
   )
   const [tab, setTab] = useState<LiveTab>('structure')
   const [full, setFull] = useState(false)
-  const [sheet, setSheet] = useState<'menu' | 'tv' | 'levels' | 'next' | 'cancel' | null>(null)
+  const [sheet, setSheet] = useState<'menu' | 'tv' | 'levels' | 'next' | 'cancel' | 'bust' | 'late' | null>(null)
   const [draft, setDraft] = useState<TournamentLevel[]>([])
   const [levelsError, setLevelsError] = useState('')
   const [notice, setNotice] = useState('')
+
+  const rebuyOpen = started && state.rebuy_close_ms != null && elapsedMs < state.rebuy_close_ms
+  // One left: every phone asks who won, until someone answers or puts it off.
+  const winner = started && state.players_left === 1 ? state.players.find((p) => !p.out)?.player_id : undefined
+  const [putOff, setPutOff] = useState<number | null>(null)
+  const askWinner = winner != null && putOff !== state.version
+
+  // The rebuy screen has an address of its own, so that "back" returns to the
+  // clock. Only the address changes: the page and its clock stay.
+  const rebuying = useSearchParams().get('view') === 'rebuy' && started && !winner
+  const pushed = useRef(false)
+  const openRebuy = () => {
+    pushed.current = true
+    window.history.pushState(null, '', '?view=rebuy')
+    window.scrollTo(0, 0)
+  }
+  const toClock = () => {
+    if (pushed.current) window.history.back()
+    else window.history.replaceState(null, '', window.location.pathname)
+    pushed.current = false
+  }
 
   useWakeLock(started)
   const sound = useTournamentSound(started ? state : null, elapsedMs, now != null)
@@ -129,7 +154,7 @@ export function TournamentScreen({
     }
   }, [big])
 
-  const act = async (...args: Parameters<typeof clockAction>) => {
+  const turn = async (...args: Parameters<typeof clockAction>) => {
     const code = await clockAction(...args)
     if (code) setNotice(errorText(t, code))
     return !code
@@ -163,17 +188,36 @@ export function TournamentScreen({
     [people],
   )
 
-  if (gone || state.state === 'finished') {
+  /** Says why when it did not work. */
+  const tell = async (job: Promise<Outcome>) => {
+    const { code } = await job
+    if (code) setNotice(errorText(t, code))
+    return !code
+  }
+  // Taking back a re-entry can put a player out too.
+  const lastBust = (e: TournamentEvent) => e.type === 'bust' || e.type === 'entry_removed'
+
+  if (gone) {
     return (
       <>
         <PageHeader title={state.name} showBack />
         <main className="flex-1 flex flex-col items-center justify-center gap-5 px-6">
-          <p className="text-xl font-bold">{gone ? t.tour.gone : t.tour.ended}</p>
+          <p className="text-xl font-bold">{t.tour.gone}</p>
           <Button className="min-w-40" onClick={() => router.replace(`/groups/${groupId}`)}>
             {t.tour.toGroup}
           </Button>
         </main>
       </>
+    )
+  }
+  if (state.state === 'finished') {
+    return (
+      <FinishedView
+        state={state}
+        events={events}
+        people={people}
+        onFix={() => act.undo((e) => e.type === 'finish')}
+      />
     )
   }
 
@@ -205,15 +249,28 @@ export function TournamentScreen({
   return (
     <>
       <PageHeader
-        title={state.name}
+        title={rebuying ? t.tour.whoBuys : state.name}
         showBack
-        action={
+        onBack={rebuying ? toClock : undefined}
+        action={rebuying ? undefined :
           <HeaderIconButton label={t.tour.menu} onClick={() => setSheet('menu')}>
             <Icon name="dots" />
           </HeaderIconButton>
         }
       />
 
+      {rebuying ? (
+        <RebuyView
+          state={state}
+          people={people}
+          open={rebuyOpen}
+          leftMs={(state.rebuy_close_ms ?? 0) - elapsedMs}
+          onAdd={(id) => void tell(act.add(id))}
+          onRemove={(id) => void tell(act.remove(id))}
+          onNewPlayer={() => setSheet('late')}
+          onBack={toClock}
+        />
+      ) : (
       <main className="flex-1 px-4 pt-1.5 pb-6 flex flex-col gap-3">
         {!waitingFor && (
           <div className="flex items-center justify-between h-11">
@@ -253,8 +310,14 @@ export function TournamentScreen({
             tab={tab}
             onTab={setTab}
             busy={busy}
-            onToggle={() => act(state.state === 'running' ? 'pause' : 'resume')}
+            onToggle={() => turn(state.state === 'running' ? 'pause' : 'resume')}
             onAddLevels={state.can_edit ? () => openLevels() : undefined}
+            rebuyOpen={rebuyOpen}
+            onBust={() => setSheet('bust')}
+            onRebuy={openRebuy}
+            onNewPlayer={() => setSheet('late')}
+            onWinner={() => setPutOff(null)}
+            onUndo={(e) => void tell(act.undo((x) => x.id === e.id))}
           />
         ) : (
           <LobbyView
@@ -271,6 +334,7 @@ export function TournamentScreen({
           />
         )}
       </main>
+      )}
 
       {state.state === 'lobby' && (
         <LobbyActions
@@ -278,7 +342,7 @@ export function TournamentScreen({
           scheduled={!!waitingFor}
           groupId={groupId}
           busy={busy}
-          onStart={() => act('start')}
+          onStart={() => turn('start')}
           onNotice={setNotice}
         />
       )}
@@ -317,7 +381,7 @@ export function TournamentScreen({
               more={t.tour.minuteMore}
               canLess={!busy}
               canMore={!busy}
-              onStep={(d) => void act('adjust', d * 60)}
+              onStep={(d) => void turn('adjust', d * 60)}
             />
           )}
           {menu
@@ -357,7 +421,7 @@ export function TournamentScreen({
               disabled={busy}
               onClick={() => {
                 setSheet(null)
-                void act('next')
+                void turn('next')
               }}
             >
               {t.tour.move}
@@ -381,6 +445,41 @@ export function TournamentScreen({
         onDone={saveLevels}
         busy={busy}
         error={levelsError}
+      />
+
+      {askWinner && !big && (
+        <WinnerSheet
+          onClose={() => setPutOff(state.version)}
+          winner={people.get(winner)}
+          onConfirm={act.finish}
+          onUndo={() => {
+            setSheet(null)
+            return act.undo(lastBust)
+          }}
+        />
+      )}
+      {sheet === 'bust' && started && !winner && (
+        <BustSheet
+          onClose={() => setSheet(null)}
+          state={state}
+          people={people}
+          rebuyOpen={rebuyOpen}
+          onBust={act.bust}
+          onUndo={(commandId) => act.undo((e) => e.command_id === commandId)}
+        />
+      )}
+      <AddPlayerSheet
+        open={sheet === 'late' && rebuyOpen}
+        onClose={() => setSheet(null)}
+        groupId={groupId}
+        free={roster.filter((p) => !state.players.some((x) => x.player_id === p.id))}
+        onPick={async (id) => {
+          if (await tell(act.add(id))) setSheet(null)
+        }}
+        onNew={async (p) => {
+          addPerson(p)
+          if (await tell(act.add(p.id))) setSheet(null)
+        }}
       />
 
       {sheet === 'tv' && (

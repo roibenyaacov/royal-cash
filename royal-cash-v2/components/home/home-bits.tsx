@@ -35,10 +35,10 @@ export function SectionTitle({ title, action }: { title: ReactNode; action?: Rea
   )
 }
 
-/** Counts up to `value` once on mount, then follows it without replaying. */
-export function useCountUp(value: number, duration = 1100) {
-  const [shown, setShown] = useState(0)
-  const from = useRef(0)
+/** Counts up to `value` once on mount (from `initial`), then follows it without replaying. */
+export function useCountUp(value: number, duration = 1100, initial = 0) {
+  const [shown, setShown] = useState(initial)
+  const from = useRef(initial)
   useEffect(() => {
     const start = from.current
     const t0 = performance.now()

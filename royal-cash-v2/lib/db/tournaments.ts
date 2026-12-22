@@ -90,13 +90,72 @@ export const tournamentClock = (
     p_delta_sec: deltaSec,
   })
 
+// Who is in, out and paid. These carry no version: two phones may record two
+// different players at the same moment.
+
+/** In the order they went out: the later, the better the place. */
+export type BustItem = { player_id: string; rebuy: boolean }
+
+export const bustPlayers = (supabase: SupabaseClient, gameId: string, commandId: string, items: BustItem[]) =>
+  call<TournamentState>(supabase, 'bust_players', {
+    p_game_id: gameId,
+    p_command_id: commandId,
+    p_items: items,
+  })
+
+/** One more entry; for someone not in the tournament yet, a late one. */
+export const addEntry = (supabase: SupabaseClient, gameId: string, commandId: string, playerId: string) =>
+  call<TournamentState>(supabase, 'add_tournament_entry', {
+    p_game_id: gameId,
+    p_command_id: commandId,
+    p_player_id: playerId,
+  })
+
+export const removeEntry = (supabase: SupabaseClient, gameId: string, commandId: string, playerId: string) =>
+  call<TournamentState>(supabase, 'remove_tournament_entry', {
+    p_game_id: gameId,
+    p_command_id: commandId,
+    p_player_id: playerId,
+  })
+
+export const undoEvent = (supabase: SupabaseClient, gameId: string, commandId: string, eventId: number) =>
+  call<TournamentState>(supabase, 'undo_tournament_event', {
+    p_game_id: gameId,
+    p_command_id: commandId,
+    p_event_id: eventId,
+  })
+
+export const finishTournament = (supabase: SupabaseClient, gameId: string, commandId: string) =>
+  call<TournamentState>(supabase, 'finish_tournament', { p_game_id: gameId, p_command_id: commandId })
+
+/** Who won each finished tournament: the one player who never went out. */
+export async function getTournamentWinners(
+  supabase: SupabaseClient,
+  games: Game[],
+): Promise<Map<string, string>> {
+  const ids = games.filter((g) => g.kind === 'tournament').map((g) => g.id)
+  if (ids.length === 0) return new Map()
+  const [seated, busts] = await Promise.all([
+    supabase.from('game_players').select('game_id, player_id').in('game_id', ids),
+    supabase.from('tournament_busts').select('game_id, player_id').in('game_id', ids),
+  ])
+  if (seated.error) throw seated.error
+  if (busts.error) throw busts.error
+  const out = new Set((busts.data ?? []).map((b) => `${b.game_id}:${b.player_id}`))
+  return new Map(
+    (seated.data ?? [])
+      .filter((p) => !out.has(`${p.game_id}:${p.player_id}`))
+      .map((p) => [p.game_id as string, p.player_id as string]),
+  )
+}
+
 export async function getTournamentEvents(
   supabase: SupabaseClient,
   gameId: string,
 ): Promise<TournamentEvent[]> {
   const { data, error } = await supabase
     .from('tournament_events')
-    .select('id, type, payload, actor, created_at, undone_at')
+    .select('id, command_id, type, payload, actor, created_at, undone_at')
     .eq('game_id', gameId)
     .order('id', { ascending: true })
   if (error) throw error

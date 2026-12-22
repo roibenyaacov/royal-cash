@@ -21,6 +21,8 @@ interface ResultsClientProps {
   players: Player[]
   results: GameResult[]
   settlements: Settlement[]
+  /** Who pays whom is in the evening's summary, with the other games. */
+  inEvening?: boolean
 }
 
 export default function ResultsClient({
@@ -30,6 +32,7 @@ export default function ResultsClient({
   players,
   results,
   settlements,
+  inEvening = false,
 }: ResultsClientProps) {
   const router = useRouter()
   const [finalizing, setFinalizing] = useState(false)
@@ -252,7 +255,7 @@ export default function ResultsClient({
           </div>
         </section>
 
-        {settlements.length > 0 && (
+        {!inEvening && settlements.length > 0 && (
           <section>
             <h2 className="text-base font-semibold text-text-primary mb-3">
               {t.results.settlements}
@@ -284,19 +287,30 @@ export default function ResultsClient({
         )}
 
         <div className="flex flex-col gap-3 mt-auto pt-4">
-          <Button
-            fullWidth
-            size="lg"
-            onClick={handleWhatsAppShareAndClose}
-            disabled={finalizing || reopening}
-          >
-            {buttonLabel}
-          </Button>
+          {inEvening ? (
+            <Button
+              fullWidth
+              size="lg"
+              onClick={() => router.push(`/groups/${groupId}/games/${gameId}/evening`)}
+              disabled={reopening}
+            >
+              {t.tour.evening}
+            </Button>
+          ) : (
+            <Button
+              fullWidth
+              size="lg"
+              onClick={handleWhatsAppShareAndClose}
+              disabled={finalizing || reopening}
+            >
+              {buttonLabel}
+            </Button>
+          )}
           {/* Saving the table to history and telling the group about it are
               two different things. Sharing used to be the only route to the
               first, so anyone who did not want a WhatsApp message had no way
               to finish a table at all. */}
-          {!isFinalized && (
+          {!isFinalized && !inEvening && (
             <Button
               variant="secondary"
               fullWidth
@@ -324,7 +338,7 @@ export default function ResultsClient({
               ways off this screen committed the game to history or guessed a
               destination — and a game left closed-but-unsaved used to vanish
               from the group screen entirely. */}
-          {!isFinalized && (
+          {!isFinalized && !inEvening && (
             <button
               type="button"
               disabled={finalizing || reopening}

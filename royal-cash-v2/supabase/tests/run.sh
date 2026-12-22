@@ -22,5 +22,6 @@ for f in ../migrations/0*.sql; do
 done
 sql -f cash_after_041.sql
 sql -1 -f ../migrations/041_tournament_actions.sql   # safe to re-run
-sql -f tournaments.test.sql
+sql -1 -f ../migrations/042_evening_settlement.sql
+sql -f tournaments.test.sql -f evening.test.sql
 ./concurrency.sh "$DIR"

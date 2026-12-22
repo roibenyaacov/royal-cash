@@ -15,32 +15,52 @@ const RLM = '\u200F'
 const isHebrew = (text: string) => /^[\u0590-\u05FF]/.test(text.trim())
 
 /** A name followed by an RLM, so what comes after it stays right-to-left. */
-const rtlName = (name: string) => `${name}${RLM}`
+export const rtlName = (name: string) => `${name}${RLM}`
+
+/** One line per transfer, or one that says there are none. */
+export function transferLines(
+  settlements: SettlementTransfer[],
+  playerNames: Map<string, string>,
+  symbol: string,
+): string[] {
+  if (settlements.length === 0) return ['קיזוזים: אין']
+  return settlements.map((s) => {
+    const from = playerNames.get(s.from) ?? s.from
+    const to = playerNames.get(s.to) ?? s.to
+    // "ל-Yuval" reads as a name; "לYuval" reads as one strange word.
+    const toPrefix = isHebrew(to) ? 'ל' : 'ל-'
+    return `${rtlName(from)} מעביר ${toPrefix}${rtlName(to)}: ${s.amount}${symbol}`
+  })
+}
+
+// Every summary lands in a group chat full of people who might want the
+// app for their own game: the last line says where to get it.
+export const SHARE_FOOTER = [
+  '',
+  'נתראה בערב הבא !',
+  '',
+  'ערב טוב נסגר עם רויאל קאש.',
+  `להורדה: ${DOWNLOAD_PAGE_URL}`,
+]
+
+/** Joins the lines so that WhatsApp shows each of them right to left. */
+export const rtlMessage = (lines: string[]) =>
+  lines.map((line) => (line ? RLM + line : line)).join('\n')
+
+export const currencySymbol = (currency: Game['currency']) => CURRENCY_SYMBOLS[currency] ?? '₪'
 
 export function generateWhatsAppSettlementText(
   game: Pick<Game, 'name' | 'currency'>,
   settlements: SettlementTransfer[],
   playerNames: Map<string, string>,
 ): string {
-  const symbol = CURRENCY_SYMBOLS[game.currency] ?? '₪'
-  const lines: string[] = ['סיכום שולחן – Royal Cash', rtlName(game.name), '']
-
-  if (settlements.length === 0) {
-    lines.push('קיזוזים: אין')
-  } else {
-    for (const s of settlements) {
-      const from = playerNames.get(s.from) ?? s.from
-      const to = playerNames.get(s.to) ?? s.to
-      // "ל-Yuval" reads as a name; "לYuval" reads as one strange word.
-      const toPrefix = isHebrew(to) ? 'ל' : 'ל-'
-      lines.push(`${rtlName(from)} מעביר ${toPrefix}${rtlName(to)}: ${s.amount}${symbol}`)
-    }
-  }
-
-  // Every summary lands in a group chat full of people who might want the
-  // app for their own game: the last line says where to get it.
-  lines.push('', 'נתראה בערב הבא !', '', 'ערב טוב נסגר עם רויאל קאש.', `להורדה: ${DOWNLOAD_PAGE_URL}`)
-  return lines.map((line) => (line ? RLM + line : line)).join('\n')
+  return rtlMessage([
+    'סיכום שולחן – Royal Cash',
+    rtlName(game.name),
+    '',
+    ...transferLines(settlements, playerNames, currencySymbol(game.currency)),
+    ...SHARE_FOOTER,
+  ])
 }
 
 type PlayerNameMap = Map<string, string>

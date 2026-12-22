@@ -22,6 +22,7 @@ import { createPlayerAction } from '@/app/actions/players'
 import { generateGroupInviteLink } from '@/app/actions/invites'
 import { archiveGroupAction } from '@/app/actions/groups'
 import { getGroupInviteUrl } from '@/lib/site-url'
+import { fill } from '@/lib/i18n/fill'
 import { formatHour } from '@/lib/tournament/clock'
 import { dayMonth, weekday } from '@/lib/tournament/setup'
 import type { TournamentStatus } from '@/lib/db/tournaments'
@@ -51,6 +52,8 @@ interface GroupDetailClientProps {
   initialGames: Game[]
   /** Where each open tournament stands, by game id. */
   tournaments: Record<string, TournamentStatus>
+  /** Who won each closed tournament, by game id. */
+  winners: Record<string, string>
   playerStats: PlayerGroupStats[]
   winRecords: GroupWinRecord[]
   winRecordPlayers: Player[]
@@ -63,6 +66,7 @@ export default function GroupDetailClient({
   initialPlayers,
   initialGames,
   tournaments,
+  winners,
   playerStats,
   winRecords,
   winRecordPlayers,
@@ -325,6 +329,11 @@ export default function GroupDetailClient({
                   trailing={<KindIcon kind={g.kind} />}
                 >
                   <p className="font-medium text-text-primary text-sm truncate">{g.name}</p>
+                  {winners[g.id] && (
+                    <p className="text-sm text-text-secondary truncate">
+                      {fill(t.tour.winner, { name: playerNames.get(winners[g.id]) ?? '' })}
+                    </p>
+                  )}
                 </IosListRow>
               ))}
             </IosListGroup>
@@ -443,6 +452,9 @@ function ActiveBadge({ tournament }: { tournament?: TournamentStatus }) {
   const [now, setNow] = useState<number | null>(null)
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setNow(Date.now()), [])
+  if (tournament?.state === 'finished') {
+    return <span className="text-sm font-medium text-warning shrink-0">{t.game.notSavedYet}</span>
+  }
   if (tournament?.state === 'lobby') {
     const at = tournament.scheduledAt ? new Date(tournament.scheduledAt) : null
     const planned = now && at && at.getTime() > now

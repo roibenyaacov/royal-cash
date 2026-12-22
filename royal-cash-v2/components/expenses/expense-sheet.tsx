@@ -19,6 +19,8 @@ import type {
   Player,
 } from '@/lib/domain/types'
 
+type ExpensePlayer = Pick<Player, 'id' | 'display_name'>
+
 /** The expense being corrected, with the split it currently has. */
 export type ExpenseDraft = {
   expense: Expense
@@ -29,14 +31,14 @@ type ExpenseSheetProps = {
   open: boolean
   onClose: () => void
   /** Players offered as payer/participants when adding. */
-  players: Player[]
+  players: ExpensePlayer[]
   /**
    * Everyone sitting at this game. Used only to resolve a participant of
    * an edited expense who has since dropped to zero buy-ins and so is no
    * longer in `players` — without this their share would silently vanish
    * from the split the moment the expense was reopened.
    */
-  rosterPlayers?: Player[]
+  rosterPlayers?: ExpensePlayer[]
   currency: Currency
   /** Set to edit an existing expense; omit/null to add a new one. */
   editing?: ExpenseDraft | null
@@ -105,8 +107,8 @@ export function ExpenseSheet({
 }
 
 type ExpenseFormProps = {
-  players: Player[]
-  rosterPlayers: Player[]
+  players: ExpensePlayer[]
+  rosterPlayers: ExpensePlayer[]
   currency: Currency
   editing: ExpenseDraft | null
   onClose: () => void

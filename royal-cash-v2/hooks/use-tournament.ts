@@ -1,17 +1,24 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import {
+  addEntry,
+  bustPlayers,
+  finishTournament,
+  getTournamentEvents,
   getTournamentState,
+  removeEntry,
   tournamentClock,
   TournamentError,
+  undoEvent,
   updateTournament,
+  type BustItem,
   type ClockAction,
   type TournamentSettings,
 } from '@/lib/db/tournaments'
 import { elapsedAt } from '@/lib/tournament/clock'
-import type { TournamentState } from '@/lib/tournament/types'
+import type { TournamentEvent, TournamentState } from '@/lib/tournament/types'
 import { useServerClock } from './use-server-clock'
 
 const DEBOUNCE_MS = 100
@@ -19,6 +26,9 @@ const HEALTHY_POLL_MS = 15_000
 const FALLBACK_POLL_MS = 4_000
 /** With no answer for this long the screen says it is not in sync. */
 const OFFLINE_AFTER_MS = 30_000
+
+/** `code` is null when it worked. The command id finds the action in the log. */
+export type Outcome = { code: string | null; commandId: string }
 
 export type SyncStatus = 'synced' | 'connecting' | 'offline'
 
@@ -200,5 +210,68 @@ export function useTournament(gameId: string | null, initial: TournamentState | 
     [run],
   )
 
-  return { state, status, gone, busy, clock, refresh, clockAction, update }
+  /**
+   * Entries, busts and undos. They wait in line rather than being dropped, so
+   * a quick tap on one player and then another records both.
+   */
+  const line = useRef<Promise<unknown>>(Promise.resolve())
+  const [waiting, setWaiting] = useState(0)
+  const enqueue = useCallback(
+    (send: (gameId: string, commandId: string) => Promise<TournamentState>): Promise<Outcome> => {
+      const commandId = crypto.randomUUID()
+      const job = line.current.then(async (): Promise<Outcome> => {
+        if (!gameId) return { code: 'other', commandId }
+        try {
+          for (let attempt = 0; ; attempt++) {
+            const sentAt = Date.now()
+            try {
+              const next = await send(gameId, commandId)
+              lastAnswer.current = Date.now()
+              sync(sentAt, next.server_now_ms)
+              setStatus('synced')
+              accept(next)
+              return { code: null, commandId }
+            } catch (err) {
+              if (err instanceof TournamentError || attempt > 0) throw err
+            }
+          }
+        } catch (err) {
+          const known = err instanceof TournamentError
+          if (!known) setStatus('connecting')
+          void refresh()
+          return { code: known ? err.code : 'network', commandId }
+        } finally {
+          setWaiting((n) => n - 1)
+        }
+      })
+      setWaiting((n) => n + 1)
+      line.current = job
+      return job
+    },
+    [gameId, sync, accept, refresh],
+  )
+  const people = useMemo(
+    () => ({
+      bust: (items: BustItem[]) => enqueue((g, id) => bustPlayers(createClient(), g, id, items)),
+      add: (playerId: string) => enqueue((g, id) => addEntry(createClient(), g, id, playerId)),
+      remove: (playerId: string) => enqueue((g, id) => removeEntry(createClient(), g, id, playerId)),
+      finish: () => enqueue((g, id) => finishTournament(createClient(), g, id)),
+      /** Takes back the newest action this fits, as the log has it right now. */
+      undo: (which: (e: TournamentEvent) => boolean) => {
+        // Found once: a second try must not move on to the action before it.
+        let found: number | undefined
+        return enqueue(async (g, id) => {
+          if (found == null) {
+            const events = await getTournamentEvents(createClient(), g)
+            found = events.filter((e) => !e.undone_at && which(e)).at(-1)?.id
+            if (found == null) throw new TournamentError('event_not_found')
+          }
+          return undoEvent(createClient(), g, id, found)
+        })
+      },
+    }),
+    [enqueue],
+  )
+
+  return { state, status, gone, busy, waiting: waiting > 0, clock, refresh, clockAction, update, people }
 }
