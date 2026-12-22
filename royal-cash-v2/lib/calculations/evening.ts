@@ -1,5 +1,5 @@
 import type { Currency, Expense, Game, GameResult, Settlement } from '@/lib/domain/types'
-import { placeRows, prizeLines } from '@/lib/tournament/results'
+import { dealNote, placeRows, prizeLines } from '@/lib/tournament/results'
 import type { TournamentState } from '@/lib/tournament/types'
 import { calcSettlements, type SettlementTransfer } from './settlement'
 import {
@@ -17,11 +17,16 @@ export type EveningGame = {
   settlements: Settlement[]
 }
 
+/** What a player put in and took out, over all the evening's games of a kind. */
+export type InOut = { paid: number; got: number }
+
 export type EveningRow = {
   playerId: string
   /** Null for a kind of game this player sat out. */
   tournament: number | null
   cash: number | null
+  tournamentMoney: InOut
+  cashMoney: InOut
   expenses: number
   net: number
 }
@@ -45,10 +50,15 @@ export function eveningRows(games: Pick<EveningGame, 'game' | 'results'>[]): Eve
         playerId: r.player_id,
         tournament: null,
         cash: null,
+        tournamentMoney: { paid: 0, got: 0 },
+        cashMoney: { paid: 0, got: 0 },
         expenses: 0,
         net: 0,
       }
       row[kind] = (row[kind] ?? 0) + r.game_net
+      const money = kind === 'cash' ? row.cashMoney : row.tournamentMoney
+      money.paid += r.total_buy_in
+      money.got += r.cash_out
       row.expenses += r.final_balance - r.game_net
       row.net += r.final_balance
       rows.set(r.player_id, row)
@@ -80,6 +90,31 @@ export function isMerged(games: EveningGame[]): boolean {
   if (games.length < 2) return false
   if (games.filter((g) => g.settlements.length > 0).length > 1) return false
   return squares(eveningRows(games), transfersOf(games))
+}
+
+/**
+ * The evenings of a history that were settled as one, each as its games' ids.
+ * Told from who has transfers of their own: a joined evening keeps one list, on
+ * one game. An evening with a game not saved yet is not in the history as one.
+ */
+export function joinedEvenings(
+  games: Pick<Game, 'id' | 'date' | 'currency' | 'status' | 'finalized_at'>[],
+  withTransfers: Set<string>,
+): string[][] {
+  const days = new Map<string, typeof games>()
+  for (const g of games) {
+    if (g.status !== 'closed') continue
+    const key = `${g.date} ${g.currency}`
+    days.set(key, [...(days.get(key) ?? []), g])
+  }
+  return [...days.values()]
+    .filter(
+      (day) =>
+        day.length > 1 &&
+        day.every((g) => g.finalized_at) &&
+        day.filter((g) => withTransfers.has(g.id)).length === 1,
+    )
+    .map((day) => day.map((g) => g.id))
 }
 
 /** Some game's money is in no list of transfers. */
@@ -116,7 +151,7 @@ export function eveningText({
   currency: Currency
   /** An earlier game's summary may already be in the chat. */
   updated: boolean
-  tournaments: Pick<TournamentState, 'name' | 'players' | 'prizes' | 'buy_in'>[]
+  tournaments: Pick<TournamentState, 'name' | 'players' | 'prizes' | 'buy_in' | 'deal'>[]
   rows: EveningRow[]
   transfers: SettlementTransfer[]
   names: Map<string, string>
@@ -129,7 +164,7 @@ export function eveningText({
     ...tournaments.flatMap((s) => [
       '',
       // Named only when there is more than one to tell apart.
-      tournaments.length > 1 ? `🏆 ${rtlName(s.name)}` : '🏆 טורניר',
+      `🏆 ${tournaments.length > 1 ? rtlName(s.name) : 'טורניר'}${dealNote(s)}`,
       ...prizeLines(placeRows(s), names, symbol),
     ]),
     ...(cash.length

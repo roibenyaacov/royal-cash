@@ -23,15 +23,12 @@ export function ResultTable({
   head,
   rows,
   total,
-  faces = true,
 }: {
   /** Tailwind grid-template-columns class. */
   columns: string
   head: string[]
-  rows: { id: string; place?: number; person?: TourPlayer; cells: { text: string; className?: string }[] }[]
+  rows: { id: string; place?: number | null; person?: TourPlayer; cells: { text: string; className?: string }[] }[]
   total: string[]
-  /** Off where the numbers leave no room beside the name. */
-  faces?: boolean
 }) {
   const { t } = useLocale()
   const line = `grid ${columns} items-center gap-1 px-3 tabular-nums`
@@ -47,15 +44,13 @@ export function ResultTable({
       {rows.map((r) => (
         <div key={r.id} role="row" className={`${line} min-h-[52px] text-[15px]`}>
           <span role="cell" className="flex items-center gap-2 min-w-0">
-            {r.place != null && <span className="w-4 shrink-0 text-text-secondary">{r.place}</span>}
-            {faces && (
-              <PlayerAvatar
-                playerId={r.person?.avatarSeed ?? r.id}
-                imageUrl={r.person?.imageUrl}
-                name={r.person?.name}
-                size={28}
-              />
-            )}
+            {r.place !== undefined && <span className="w-4 shrink-0 text-text-secondary">{r.place ?? '–'}</span>}
+            <PlayerAvatar
+              playerId={r.person?.avatarSeed ?? r.id}
+              imageUrl={r.person?.imageUrl}
+              name={r.person?.name}
+              size={28}
+            />
             <span className="truncate font-semibold text-base">{r.person?.name ?? ''}</span>
           </span>
           {r.cells.map((c, i) => (

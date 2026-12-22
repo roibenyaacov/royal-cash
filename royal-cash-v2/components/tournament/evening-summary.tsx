@@ -14,12 +14,13 @@ import { formatDuration, formatHour } from '@/lib/tournament/clock'
 import { placeRows } from '@/lib/tournament/results'
 import { dayMonth, weekday } from '@/lib/tournament/setup'
 import type { TournamentState } from '@/lib/tournament/types'
-import { CardsIcon, TrophyIcon } from '@/components/home/home-bits'
+import { PlayerAvatar } from '@/components/games/player-avatar'
+import { CashIcon, TrophyIcon } from '@/components/home/home-bits'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { ChevronForward } from '@/components/ui/chevron'
 import { cardClass, cash, Icon, ltr } from './bits'
-import { netTone, ResultTable, Section, Transfers, useSigned } from './result-bits'
+import { netTone, Section, Transfers, useSigned } from './result-bits'
 import { TimeCard, type Stretch } from './time-card'
 import type { TourPlayer } from './tour-player'
 
@@ -31,7 +32,7 @@ export type EveningPart = {
   players: number
   saved: boolean
   /** Null for a cash table. */
-  tournament: Pick<TournamentState, 'name' | 'players' | 'prizes' | 'buy_in'> | null
+  tournament: Pick<TournamentState, 'name' | 'players' | 'prizes' | 'buy_in' | 'deal'> | null
 }
 
 /** Every game of one evening, and one list of who pays whom. */
@@ -85,9 +86,26 @@ export function EveningSummary({
     else all.push([p])
     return all
   }, [])
-  const total = (pick: (r: EveningRow) => number | null) => signed(rows.reduce((s, r) => s + (pick(r) ?? 0), 0))
-  const some = (kind: 'tournament' | 'cash') => rows.some((r) => r[kind] != null)
-  const kinds = (['tournament', 'cash'] as const).filter(some)
+  const [open, setOpen] = useState<string | null>(null)
+  const line = (inText: string, paid: number, outText: string, got: number) =>
+    `${fill(inText, { n: cash(paid, t, currency) })} · ${fill(outText, { n: cash(got, t, currency) })}`
+  /** Where a player's number comes from: only what they took part in. */
+  const details = (r: EveningRow) => {
+    const fronted = expenses.filter((e) => e.paid_by_player_id === r.playerId).reduce((s, e) => s + e.amount, 0)
+    // What they paid less what they got back is their own part of it.
+    const share = fronted - r.expenses
+    return [
+      ...(r.cash != null
+        ? [{ key: 'cash', icon: <CashIcon className="w-5 h-5 text-positive" />, name: t.tour.cashShort, text: line(t.tour.putIn, r.cashMoney.paid, t.tour.tookOut, r.cashMoney.got), net: r.cash }]
+        : []),
+      ...(r.tournament != null
+        ? [{ key: 'tournament', icon: <TrophyIcon className="w-5 h-5 text-accent" />, name: t.tour.tournamentShort, text: line(t.tour.putIn, r.tournamentMoney.paid, t.tour.wonPrize, r.tournamentMoney.got), net: r.tournament }]
+        : []),
+      ...(fronted > 0 || share > 0
+        ? [{ key: 'expenses', icon: <Icon name="cup" className="w-5 h-5 text-text-secondary" />, name: t.tour.expensesShort, text: line(t.tour.fronted, fronted, t.tour.ownShare, share), net: r.expenses }]
+        : []),
+    ]
+  }
 
   const text = () =>
     eveningText({
@@ -130,7 +148,7 @@ export function EveningSummary({
             icon: p.tournament ? (
               <TrophyIcon className="w-[18px] h-[18px] text-accent" />
             ) : (
-              <CardsIcon className="w-[18px] h-[18px] text-positive" />
+              <CashIcon className="w-[18px] h-[18px] text-positive" />
             ),
             text: fill(p.tournament ? t.tour.tournamentOf : t.tour.cashOf, {
               time: ltr(formatDuration(Math.round((p.end - p.start) / 60_000))),
@@ -150,74 +168,91 @@ export function EveningSummary({
           </div>
         )}
 
-        <div className={cardClass}>
-          {inOrder.map((p) => (
-            <Link
-              key={p.id}
-              href={`/groups/${groupId}/games/${p.id}/results?own=1`}
-              className="min-h-[68px] px-4 py-3 flex items-center gap-3.5 active:bg-surface-elevated/60"
-            >
-              <Badge>
-                {p.tournament ? <TrophyIcon className="w-5 h-5" /> : <CardsIcon className="w-5 h-5" />}
-              </Badge>
-              <span className="flex-1 min-w-0">
-                <span className="block truncate text-base font-semibold">{p.name}</span>
-                <span className="block text-[15px] text-text-secondary tabular-nums min-h-[22px]">
-                  {p.tournament
-                    ? placeRows(p.tournament)
-                        .filter((r) => r.prize > 0)
-                        .map((r) => `${nameOf(r.playerId)} ${cash(r.prize, t, currency)}`)
-                        .join(' · ')
-                    : here &&
-                      `${fill(t.tour.playersN, { n: ltr(p.players) })} · ${ltr(`${formatHour(p.start)}–${formatHour(p.end)}`)}`}
-                </span>
-              </span>
-              <ChevronForward className="ltr:scale-x-[-1]" />
-            </Link>
-          ))}
-          {expenses.length > 0 && (
-            <div className="min-h-[68px] px-4 py-3 flex items-center gap-3.5">
-              <Badge>
-                <Icon name="cup" />
-              </Badge>
-              <span className="flex-1 min-w-0">
-                <span className="block text-base font-semibold">
-                  {t.tour.expenses} {cash(expensesTotal(expenses), t, currency)}
-                </span>
-                {expenses.map((e) => (
-                  <span key={e.id} className="block text-[15px] text-text-secondary">
-                    {e.description} {cash(e.amount, t, currency)}, {fill(t.tour.paidBy, { name: nameOf(e.paid_by_player_id) })}
-                  </span>
-                ))}
-              </span>
-            </div>
-          )}
-        </div>
+        <Transfers transfers={transfers} people={people} currency={currency} />
 
         <Section title={t.tour.eveningNet}>
-          <ResultTable
-            faces={kinds.length === 1}
-            columns={kinds.length > 1 ? 'grid-cols-[minmax(0,1fr)_54px_54px_52px_60px]' : 'grid-cols-[minmax(0,1fr)_72px_72px_76px]'}
-            head={[
-              t.tour.player,
-              ...kinds.map((k) => (k === 'cash' ? t.tour.cashShort : t.tour.tournamentShort)),
-              t.tour.expensesShort,
-              t.tour.eveningShort,
-            ]}
-            rows={rows.map((r) => ({
-              id: r.playerId,
-              person: people.get(r.playerId),
-              cells: [
-                ...kinds.map((k) => ({ text: r[k] == null ? '–' : signed(r[k]), className: 'text-text-secondary text-sm' })),
-                { text: r.expenses === 0 ? '–' : signed(r.expenses), className: 'text-text-secondary text-sm' },
-                { text: signed(r.net), className: `font-bold ${netTone(r.net)}` },
-              ],
-            }))}
-            total={[...kinds.map((k) => total((r) => r[k])), total((r) => r.expenses), total((r) => r.net)]}
-          />
+          <div className={cardClass}>
+            {rows.map((r) => {
+              const p = people.get(r.playerId)
+              const on = open === r.playerId
+              return (
+                <div key={r.playerId}>
+                  <button
+                    type="button"
+                    aria-expanded={on}
+                    onClick={() => setOpen(on ? null : r.playerId)}
+                    className="w-full min-h-[56px] px-4 flex items-center gap-3 text-start active:bg-surface-elevated/60"
+                  >
+                    <PlayerAvatar playerId={p?.avatarSeed ?? r.playerId} imageUrl={p?.imageUrl} name={p?.name} size={34} />
+                    <span className="flex-1 min-w-0 truncate text-base font-semibold">{p?.name ?? ''}</span>
+                    <span className={`text-lg font-bold tabular-nums ${netTone(r.net)}`}>{signed(r.net)}</span>
+                    <ChevronForward className={`transition-transform ${on ? 'rotate-90' : '-rotate-90'}`} />
+                  </button>
+                  {on && (
+                    <div className="home-reveal px-4 pb-3 flex flex-col gap-1">
+                      {details(r).map((d) => (
+                        <div key={d.key} className="min-h-12 px-3 rounded-[10px] bg-bg flex items-center gap-3">
+                          {d.icon}
+                          <span className="flex-1 min-w-0">
+                            <span className="block text-[15px] font-semibold leading-5">{d.name}</span>
+                            <span className="block text-sm text-text-secondary tabular-nums">{d.text}</span>
+                          </span>
+                          <span className={`text-base font-bold tabular-nums ${netTone(d.net)}`}>{signed(d.net)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
         </Section>
 
-        <Transfers transfers={transfers} people={people} currency={currency} />
+        <Section title={t.tour.eveningGames}>
+          <div className={cardClass}>
+            {inOrder.map((p) => (
+              <Link
+                key={p.id}
+                href={`/groups/${groupId}/games/${p.id}/results?own=1`}
+                className="min-h-[68px] px-4 py-3 flex items-center gap-3.5 active:bg-surface-elevated/60"
+              >
+                <Badge cash={!p.tournament}>
+                  {p.tournament ? <TrophyIcon className="w-5 h-5" /> : <CashIcon className="w-5 h-5" />}
+                </Badge>
+                <span className="flex-1 min-w-0">
+                  <span className="block truncate text-base font-semibold">{p.name}</span>
+                  <span className="block text-[15px] text-text-secondary tabular-nums min-h-[22px]">
+                    {p.tournament
+                      ? placeRows(p.tournament)
+                          .filter((r) => r.prize > 0)
+                          .map((r) => `${nameOf(r.playerId)} ${cash(r.prize, t, currency)}`)
+                          .join(' · ')
+                      : here &&
+                        `${fill(t.tour.playersN, { n: ltr(p.players) })} · ${ltr(`${formatHour(p.start)}–${formatHour(p.end)}`)}`}
+                  </span>
+                </span>
+                <ChevronForward className="ltr:scale-x-[-1]" />
+              </Link>
+            ))}
+            {expenses.length > 0 && (
+              <div className="min-h-[68px] px-4 py-3 flex items-center gap-3.5">
+                <Badge>
+                  <Icon name="cup" />
+                </Badge>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-base font-semibold">
+                    {t.tour.expenses} {cash(expensesTotal(expenses), t, currency)}
+                  </span>
+                  {expenses.map((e) => (
+                    <span key={e.id} className="block text-[15px] text-text-secondary">
+                      {e.description} {cash(e.amount, t, currency)}, {fill(t.tour.paidBy, { name: nameOf(e.paid_by_player_id) })}
+                    </span>
+                  ))}
+                </span>
+              </div>
+            )}
+          </div>
+        </Section>
 
         <div className="flex flex-col gap-2">
           {error && (
@@ -245,6 +280,12 @@ export function EveningSummary({
   )
 }
 
-const Badge = ({ children }: { children: React.ReactNode }) => (
-  <span className="w-11 h-11 shrink-0 rounded-[10px] bg-accent/12 text-accent flex items-center justify-center">{children}</span>
+const Badge = ({ cash = false, children }: { cash?: boolean; children: React.ReactNode }) => (
+  <span
+    className={`w-11 h-11 shrink-0 rounded-[10px] flex items-center justify-center ${
+      cash ? 'bg-positive/12 text-positive' : 'bg-accent/12 text-accent'
+    }`}
+  >
+    {children}
+  </span>
 )

@@ -15,17 +15,16 @@ import { PlusIcon, HeaderIconButton, GearIcon } from '@/components/ui/header-ico
 import { GroupSettingsSheet } from '@/components/groups/group-settings-sheet'
 import { PlayerSheet } from '@/components/groups/player-sheet'
 import { PlayerAvatar } from '@/components/games/player-avatar'
-import { CardsIcon, GOLD, TrophyIcon } from '@/components/home/home-bits'
+import { CashIcon, GOLD, TrophyIcon } from '@/components/home/home-bits'
 import { WinPodium } from '@/components/groups/win-podium'
 import { Loading } from '@/components/ui/loading'
 import { createPlayerAction } from '@/app/actions/players'
 import { generateGroupInviteLink } from '@/app/actions/invites'
 import { archiveGroupAction } from '@/app/actions/groups'
 import { getGroupInviteUrl } from '@/lib/site-url'
-import { fill } from '@/lib/i18n/fill'
 import { formatHour } from '@/lib/tournament/clock'
 import { dayMonth, weekday } from '@/lib/tournament/setup'
-import type { TournamentStatus } from '@/lib/db/tournaments'
+import type { TournamentOutcome, TournamentStatus } from '@/lib/db/tournaments'
 import type {
   Player,
   Game,
@@ -52,8 +51,10 @@ interface GroupDetailClientProps {
   initialGames: Game[]
   /** Where each open tournament stands, by game id. */
   tournaments: Record<string, TournamentStatus>
-  /** Who won each closed tournament, by game id. */
-  winners: Record<string, string>
+  /** How each closed tournament ended, by game id. */
+  outcomes: Record<string, TournamentOutcome>
+  /** Games that were settled together, as one evening. */
+  evenings: string[][]
   playerStats: PlayerGroupStats[]
   winRecords: GroupWinRecord[]
   winRecordPlayers: Player[]
@@ -66,7 +67,8 @@ export default function GroupDetailClient({
   initialPlayers,
   initialGames,
   tournaments,
-  winners,
+  outcomes,
+  evenings,
   playerStats,
   winRecords,
   winRecordPlayers,
@@ -113,6 +115,13 @@ export default function GroupDetailClient({
     (g) => g.status === 'closed' && !g.finalized_at,
   )
   const historyGames = initialGames.filter((g) => g.status === 'closed' && g.finalized_at)
+  // A joined evening is one row, where its latest game would have been.
+  const history = historyGames.flatMap((g) => {
+    const together = evenings.find((ids) => ids.includes(g.id))
+    if (!together) return [[g]]
+    const all = historyGames.filter((x) => together.includes(x.id))
+    return all[0].id === g.id ? [all] : []
+  })
   const defaultCurrency = (initialGames[0]?.currency ?? 'ILS') as Currency
 
   const selectedPlayerCanViewPrivate =
@@ -176,7 +185,7 @@ export default function GroupDetailClient({
             className="flex items-center justify-center gap-2 rounded-[10px] font-bold text-base text-black active:opacity-85 transition-opacity min-h-14 disabled:opacity-40"
             style={{ background: GOLD }}
           >
-            <CardsIcon className="w-5 h-5" />
+            <CashIcon className="w-5 h-5" />
             {t.home.cashTable}
           </button>
           <button
@@ -315,25 +324,26 @@ export default function GroupDetailClient({
               {t.game.gameHistory}
             </p>
             <IosListGroup>
-              {historyGames.map((g) => (
+              {history.map((games) => (
                 <IosListRow
-                  key={g.id}
-                  href={`/groups/${groupId}/games/${g.id}/results`}
+                  key={games[0].id}
+                  href={`/groups/${groupId}/games/${games[0].id}/${games.length > 1 ? 'evening' : 'results'}`}
                   leading={
-                    <div className="w-10 h-10 rounded-full bg-surface-elevated border border-border flex items-center justify-center shrink-0">
-                      <span className="text-[11px] text-text-muted font-medium leading-none">
-                        {new Date(g.date).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' })}
+                    <div className="w-11 h-11 rounded-full bg-surface-elevated border border-border flex items-center justify-center shrink-0">
+                      <span className="text-sm text-text-secondary font-medium leading-none tabular-nums">
+                        {new Date(games[0].date).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' })}
                       </span>
                     </div>
                   }
-                  trailing={<KindIcon kind={g.kind} />}
+                  trailing={
+                    <span className="flex items-center gap-2">
+                      {games.some((g) => g.kind !== 'tournament') && <KindIcon />}
+                      {games.some((g) => g.kind === 'tournament') && <KindIcon kind="tournament" />}
+                    </span>
+                  }
                 >
-                  <p className="font-medium text-text-primary text-sm truncate">{g.name}</p>
-                  {winners[g.id] && (
-                    <p className="text-sm text-text-secondary truncate">
-                      {fill(t.tour.winner, { name: playerNames.get(winners[g.id]) ?? '' })}
-                    </p>
-                  )}
+                  <p className="font-medium text-text-primary text-base truncate">{games.map((g) => g.name).join(' · ')}</p>
+                  {games.map((g) => outcomes[g.id] && <Places key={g.id} outcome={outcomes[g.id]} names={playerNames} />)}
                 </IosListRow>
               ))}
             </IosListGroup>
@@ -439,10 +449,35 @@ export default function GroupDetailClient({
   )
 }
 
-/** Cards for a cash table, a cup for a tournament. */
+/** Banknotes for a cash table, a cup for a tournament. */
 function KindIcon({ kind }: { kind?: Game['kind'] }) {
-  const Icon = kind === 'tournament' ? TrophyIcon : CardsIcon
-  return <Icon className="w-5 h-5 text-accent shrink-0" />
+  return kind === 'tournament' ? (
+    <TrophyIcon className="w-6 h-6 text-accent shrink-0" />
+  ) : (
+    <CashIcon className="w-6 h-6 text-positive shrink-0" />
+  )
+}
+
+/** The first three of a tournament, or those who split it. */
+function Places({ outcome, names }: { outcome: TournamentOutcome; names: Map<string, string> }) {
+  const name = (id: string) => names.get(id) ?? ''
+  if (outcome.split.length > 0) {
+    return (
+      <p className="text-[15px] text-text-secondary truncate">
+        {outcome.winnerId && `🏆 ${name(outcome.winnerId)} · `}
+        {t.tour.deal.split}: {outcome.split.filter((id) => id !== outcome.winnerId).map(name).join(', ')}
+      </p>
+    )
+  }
+  return (
+    <p className="text-[15px] text-text-secondary flex gap-x-2.5 min-w-0">
+      {outcome.order.slice(0, 3).map((id, i) => (
+        <span key={id} className="min-w-0 truncate">
+          {['🥇', '🥈', '🥉'][i]} {name(id)}
+        </span>
+      ))}
+    </p>
+  )
 }
 
 /** Being played now, waiting to start, or planned for a day and an hour. */

@@ -41,7 +41,13 @@ export default async function EveningPage({
             ...base,
             start: state.started_at ? Date.parse(state.started_at) : closed,
             end: state.finished_at ? Date.parse(state.finished_at) : closed,
-            tournament: { name: state.name, players: state.players, prizes: state.prizes, buy_in: state.buy_in },
+            tournament: {
+              name: state.name,
+              players: state.players,
+              prizes: state.prizes,
+              buy_in: state.buy_in,
+              deal: state.deal,
+            },
           }
         }
         // When the last player was first counted out: a table corrected the
