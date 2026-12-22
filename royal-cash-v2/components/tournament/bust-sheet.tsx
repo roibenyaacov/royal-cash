@@ -9,15 +9,16 @@ import type { TournamentState } from '@/lib/tournament/types'
 import { PlayerAvatar } from '@/components/games/player-avatar'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
-import { cardClass, cash, errorText, ltr } from './bits'
+import { cardClass, cash, errorText } from './bits'
 import { PlayerGrid } from './player-grid'
+import { RankList, withLast } from './rank-list'
 import type { TourPlayer } from './tour-player'
 
 const tall = 'min-h-14 rounded-xl text-[17px]'
 
 /**
- * Who went out on this hand, and who buys back in. One tap for one player;
- * several at once are confirmed together, and come back together.
+ * More than one on the same hand: who went out, and who buys back in. They are
+ * recorded together, and undone together.
  */
 export function BustSheet({
   onClose,
@@ -25,14 +26,12 @@ export function BustSheet({
   people,
   rebuyOpen,
   onBust,
-  onUndo,
 }: {
   onClose: () => void
   state: TournamentState
   people: Map<string, TourPlayer>
   rebuyOpen: boolean
   onBust: (items: BustItem[]) => Promise<Outcome>
-  onUndo: (commandId: string) => Promise<Outcome>
 }) {
   const { t } = useLocale()
   const [picked, setPicked] = useState<string[]>([])
@@ -42,7 +41,6 @@ export function BustSheet({
   const [ranking, setRanking] = useState<string[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [done, setDone] = useState<{ commandId: string; items: BustItem[] } | null>(null)
 
   const nameOf = (id: string) => people.get(id)?.name ?? ''
   const playing = state.players.filter((p) => !p.out).map((p) => p.player_id)
@@ -62,10 +60,10 @@ export function BustSheet({
     if (busy) return
     setBusy(true)
     setError('')
-    const { code, commandId } = await onBust(items)
+    const { code } = await onBust(items)
     setBusy(false)
-    if (code) return setError(errorText(t, code))
-    setDone({ commandId, items })
+    if (code) setError(errorText(t, code))
+    else onClose()
   }
 
   const back = chosen.filter((id) => !out.includes(id)).map((id) => ({ player_id: id, rebuy: true }))
@@ -76,80 +74,19 @@ export function BustSheet({
     else void send([...back, ...gone(out)])
   }
 
-  if (done) {
-    return (
-      <BottomSheet open onClose={onClose} title={t.tour.recorded}>
-        <div className="flex flex-col gap-3">
-          <div className={cardClass}>
-            {done.items.map((i) => {
-              const place = state.players.find((p) => p.player_id === i.player_id)?.place
-              return (
-                <div key={i.player_id} className="min-h-14 px-4 flex items-center gap-3 text-base">
-                  <Face id={i.player_id} people={people} />
-                  <span className="flex-1 min-w-0 truncate">{nameOf(i.player_id)}</span>
-                  <span className={`tabular-nums ${i.rebuy ? 'font-semibold text-accent' : 'text-text-secondary'}`}>
-                    {i.rebuy
-                      ? fill(t.tour.rebuyFor, { amount: cash(state.buy_in, t, state.currency) })
-                      : place
-                        ? fill(t.tour.place, { n: ltr(place) })
-                        : t.tour.leftIt}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-          {error && <Problem text={error} />}
-          <Button fullWidth className={tall} onClick={onClose}>
-            {t.tour.toClock}
-          </Button>
-          <button
-            type="button"
-            disabled={busy}
-            className="min-h-11 text-base text-text-secondary disabled:opacity-40"
-            onClick={async () => {
-              setBusy(true)
-              const { code } = await onUndo(done.commandId)
-              setBusy(false)
-              if (code) setError(errorText(t, code))
-              else onClose()
-            }}
-          >
-            {t.tour.undoAction}
-          </button>
-        </div>
-      </BottomSheet>
-    )
-  }
-
   if (ranking) {
-    const left = out.filter((id) => !ranking.includes(id))
-    // The last one needs no tap.
-    const full = left.length === 1 && ranking.length > 0 ? [...ranking, left[0]] : ranking
-    const best = playing.length - out.length + 1
+    const full = withLast(out, ranking)
     return (
       <BottomSheet open onClose={onClose} title={t.tour.moreChips}>
         <div className="flex flex-col gap-3">
-          <div className={cardClass}>
-            {out.map((id) => {
-              const at = full.indexOf(id)
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  disabled={busy}
-                  aria-pressed={at >= 0}
-                  onClick={() => setRanking(full.length === out.length ? [id] : ranking.includes(id) ? ranking.filter((x) => x !== id) : [...ranking, id])}
-                  className={`w-full min-h-[60px] px-4 flex items-center gap-3 text-base text-start ${at === 0 ? 'bg-accent/15 text-accent font-semibold' : ''}`}
-                >
-                  <Face id={id} people={people} />
-                  <span className="flex-1 min-w-0 truncate">{nameOf(id)}</span>
-                  {at >= 0 && (
-                    <span className="tabular-nums">{fill(t.tour.place, { n: ltr(best + at) })}</span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
+          <RankList
+            ids={out}
+            people={people}
+            ranking={ranking}
+            best={playing.length - out.length + 1}
+            disabled={busy}
+            onChange={setRanking}
+          />
           {error && <Problem text={error} />}
           <Button
             fullWidth
@@ -288,11 +225,6 @@ export function WinnerSheet({
       </div>
     </BottomSheet>
   )
-}
-
-function Face({ id, people }: { id: string; people: Map<string, TourPlayer> }) {
-  const p = people.get(id)
-  return <PlayerAvatar playerId={p?.avatarSeed ?? id} imageUrl={p?.imageUrl} name={p?.name} size={34} />
 }
 
 const Problem = ({ text }: { text: string }) => (

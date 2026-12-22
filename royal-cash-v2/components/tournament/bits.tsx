@@ -152,6 +152,38 @@ export function ActionBar({ children }: { children: ReactNode }) {
   )
 }
 
+/** Two or three choices side by side, one of them on. */
+export function Segments<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: T
+  options: [T, string][]
+  onChange: (value: T) => void
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex rounded-[10px] bg-bg p-[3px]">
+      {options.map(([key, text]) => (
+        <button
+          key={key}
+          type="button"
+          role="radio"
+          aria-checked={value === key}
+          onClick={() => onChange(key)}
+          className={`flex-1 h-11 rounded-lg text-base transition-colors ${
+            value === key ? 'bg-accent font-semibold text-black' : 'text-text-secondary'
+          }`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function DashedButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
     <button
@@ -173,6 +205,12 @@ const ICONS = {
   dots: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" />,
   pause: <path d="M8 5v14M16 5v14" strokeWidth="3" />,
   play: <path d="M7 5l12 7-12 7z" fill="currentColor" />,
+  skip: (
+    <>
+      <path d="M5 5l10 7-10 7z" fill="currentColor" />
+      <path d="M19 5v14" strokeWidth="3" />
+    </>
+  ),
   tv: (
     <>
       <rect x="3" y="5" width="18" height="12" rx="2" />

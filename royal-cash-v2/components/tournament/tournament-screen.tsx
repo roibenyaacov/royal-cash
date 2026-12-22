@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useLocale } from '@/lib/i18n/locale-context'
 import { fill } from '@/lib/i18n/fill'
 import { createClient } from '@/lib/supabase/client'
@@ -9,9 +9,9 @@ import { deleteGameAction } from '@/app/actions/games'
 import { useTournament, type Outcome, type SyncStatus } from '@/hooks/use-tournament'
 import { useTournamentSound } from '@/hooks/use-tournament-sound'
 import { useWakeLock } from '@/hooks/use-wake-lock'
-import { getTournamentEvents } from '@/lib/db/tournaments'
+import { getTournamentEvents, type BustItem } from '@/lib/db/tournaments'
 import { hourAt, positionAt } from '@/lib/tournament/clock'
-import { startMs } from '@/lib/tournament/structure'
+import { levelNumbers, startMs } from '@/lib/tournament/structure'
 import type { TournamentEvent, TournamentLevel, TournamentState } from '@/lib/tournament/types'
 import { PageHeader } from '@/components/layout/page-header'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
@@ -22,15 +22,20 @@ import { AddPlayerSheet } from './add-player-sheet'
 import { blindsOf, cardClass, cash, errorText, Icon, StepperRow, type IconName } from './bits'
 import { BigClock, useWindowSize } from './big-clock'
 import { BustSheet, WinnerSheet } from './bust-sheet'
+import { EndSheet } from './end-sheet'
 import { FinishedView } from './finished-view'
 import { LevelsSheet } from './levels-sheet'
 import { LiveView, type LiveTab } from './live-view'
 import { LobbyActions, LobbyView } from './lobby-view'
-import { RebuyView } from './rebuy-view'
+import { PlayerBoard } from './player-board'
 import { TvSheet } from './tv-sheet'
 import type { TourPlayer } from './tour-player'
 
 const NOTICE_MS = 4_000
+/** How long the last action can be taken back with one tap. */
+const UNDO_MS = 6_000
+/** With this few left, ending it early is offered beside the clock. */
+const FEW_LEFT = 4
 /** A phone lying on its side; a tablet or a computer keeps the full screen. */
 const SIDEWAYS_MAX_HEIGHT = 500
 
@@ -72,7 +77,7 @@ export function TournamentScreen({
   )
   const [tab, setTab] = useState<LiveTab>('structure')
   const [full, setFull] = useState(false)
-  const [sheet, setSheet] = useState<'menu' | 'tv' | 'levels' | 'next' | 'cancel' | 'bust' | 'late' | null>(null)
+  const [sheet, setSheet] = useState<'menu' | 'tv' | 'levels' | 'next' | 'cancel' | 'bust' | 'late' | 'end' | null>(null)
   const [draft, setDraft] = useState<TournamentLevel[]>([])
   const [levelsError, setLevelsError] = useState('')
   const [notice, setNotice] = useState('')
@@ -82,21 +87,6 @@ export function TournamentScreen({
   const winner = started && state.players_left === 1 ? state.players.find((p) => !p.out)?.player_id : undefined
   const [putOff, setPutOff] = useState<number | null>(null)
   const askWinner = winner != null && putOff !== state.version
-
-  // The rebuy screen has an address of its own, so that "back" returns to the
-  // clock. Only the address changes: the page and its clock stay.
-  const rebuying = useSearchParams().get('view') === 'rebuy' && started && !winner
-  const pushed = useRef(false)
-  const openRebuy = () => {
-    pushed.current = true
-    window.history.pushState(null, '', '?view=rebuy')
-    window.scrollTo(0, 0)
-  }
-  const toClock = () => {
-    if (pushed.current) window.history.back()
-    else window.history.replaceState(null, '', window.location.pathname)
-    pushed.current = false
-  }
 
   useWakeLock(started)
   const sound = useTournamentSound(started ? state : null, elapsedMs, now != null)
@@ -194,6 +184,74 @@ export function TournamentScreen({
     if (code) setNotice(errorText(t, code))
     return !code
   }
+  // What was just done, with a way back for a few seconds.
+  const [toast, setToast] = useState<{ text: string; which: (e: TournamentEvent) => boolean } | null>(null)
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(null), UNDO_MS)
+    return () => clearTimeout(timer)
+  }, [toast])
+  const say = async (text: string, job: Promise<Outcome>) => {
+    const outcome = await job
+    if (outcome.code) setNotice(errorText(t, outcome.code))
+    else setToast({ text, which: (e) => e.command_id === outcome.commandId })
+    return outcome
+  }
+  const nameOf = (id: string) => people.get(id)?.name ?? ''
+  const bust = (items: BustItem[]) =>
+    say(
+      items.map((i) => fill(i.rebuy ? t.tour.boughtMore : t.tour.leavesNamed, { name: nameOf(i.player_id) })).join(' · '),
+      act.bust(items),
+    )
+  const skip = async () => {
+    const to = position && state.levels[position.index + 1]
+    if (!to || !(await turn('next'))) return
+    const number = levelNumbers(state.levels)[position.index + 1]
+    setToast({
+      text: to.kind === 'break' ? t.tour.movedToBreak : fill(t.tour.movedTo, { n: number ?? '' }),
+      which: (e) => e.type === 'next',
+    })
+  }
+
+  // ----- ending it early -----
+  // The clock waits while they talk, and goes on if nothing came of it.
+  const [stopped, setStopped] = useState(false)
+  const [goOn, setGoOn] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const openEnd = () => {
+    setToast(null)
+    setSheet('end')
+    if (state.state !== 'running') return
+    setStopped(true)
+    void turn('pause')
+  }
+  const leaveEnd = () => {
+    setSheet(null)
+    if (stopped) setGoOn(true)
+    setStopped(false)
+  }
+  useEffect(() => {
+    // The pause may still be on its way: it has to land before it is undone.
+    if (!goOn || busy) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setGoOn(false)
+    if (state.state === 'paused') void clockAction('resume')
+  }, [goOn, busy, state.state, clockAction])
+  /** Everyone but the first goes out, last place first, and it is over. */
+  const endWithWinner = async (order: string[]) => {
+    setSheet(null)
+    setClosing(true)
+    const out = await act.bust(order.slice(1).reverse().map((id) => ({ player_id: id, rebuy: false })))
+    if (out.code) {
+      setNotice(errorText(t, out.code))
+      leaveEnd()
+    } else {
+      setStopped(false)
+      await tell(act.finish())
+    }
+    setClosing(false)
+  }
+
   // Taking back a re-entry can put a player out too.
   const lastBust = (e: TournamentEvent) => e.type === 'bust' || e.type === 'entry_removed'
 
@@ -230,10 +288,10 @@ export function TournamentScreen({
     'w-full min-h-14 px-4 flex items-center gap-3.5 text-base text-start active:bg-surface-elevated/60 disabled:opacity-40'
   const menu: { icon: IconName; label: string; go: () => void; show: boolean; danger?: boolean }[] = [
     {
-      icon: 'play',
-      label: upcoming?.kind === 'break' ? t.tour.toBreak : t.tour.toNext,
-      go: () => setSheet('next'),
-      show: started && !!upcoming,
+      icon: 'check',
+      label: t.tour.deal.title,
+      go: openEnd,
+      show: started && state.players_left > FEW_LEFT,
     },
     { icon: 'pencil', label: t.tour.editLevels, go: () => openLevels(), show: state.can_edit },
     { icon: 'tv', label: t.tour.tv.show, go: () => setSheet('tv'), show: true },
@@ -249,28 +307,15 @@ export function TournamentScreen({
   return (
     <>
       <PageHeader
-        title={rebuying ? t.tour.whoBuys : state.name}
+        title={state.name}
         showBack
-        onBack={rebuying ? toClock : undefined}
-        action={rebuying ? undefined :
+        action={
           <HeaderIconButton label={t.tour.menu} onClick={() => setSheet('menu')}>
             <Icon name="dots" />
           </HeaderIconButton>
         }
       />
 
-      {rebuying ? (
-        <RebuyView
-          state={state}
-          people={people}
-          open={rebuyOpen}
-          leftMs={(state.rebuy_close_ms ?? 0) - elapsedMs}
-          onAdd={(id) => void tell(act.add(id))}
-          onRemove={(id) => void tell(act.remove(id))}
-          onNewPlayer={() => setSheet('late')}
-          onBack={toClock}
-        />
-      ) : (
       <main className="flex-1 px-4 pt-1.5 pb-6 flex flex-col gap-3">
         {!waitingFor && (
           <div className="flex items-center justify-between h-11">
@@ -313,9 +358,22 @@ export function TournamentScreen({
             onToggle={() => turn(state.state === 'running' ? 'pause' : 'resume')}
             onAddLevels={state.can_edit ? () => openLevels() : undefined}
             rebuyOpen={rebuyOpen}
-            onBust={() => setSheet('bust')}
-            onRebuy={openRebuy}
-            onNewPlayer={() => setSheet('late')}
+            onSkip={() => (closesRebuy ? setSheet('next') : void skip())}
+            onEnd={state.players_left > 1 && state.players_left <= FEW_LEFT ? openEnd : undefined}
+            board={
+              <PlayerBoard
+                state={state}
+                people={people}
+                events={events}
+                rebuyOpen={rebuyOpen}
+                onBust={(item) => void bust([item])}
+                onReturn={(id) => void say(fill(t.tour.cameBack, { name: nameOf(id) }), act.add(id))}
+                onRemoveEntry={(id) => void say(fill(t.tour.entryBack, { name: nameOf(id) }), act.remove(id))}
+                onUndo={(e) => void tell(act.undo((x) => x.id === e.id))}
+                onSeveral={() => setSheet('bust')}
+                onNewPlayer={() => setSheet('late')}
+              />
+            }
             onWinner={() => setPutOff(null)}
             onUndo={(e) => void tell(act.undo((x) => x.id === e.id))}
           />
@@ -334,7 +392,6 @@ export function TournamentScreen({
           />
         )}
       </main>
-      )}
 
       {state.state === 'lobby' && (
         <LobbyActions
@@ -353,6 +410,25 @@ export function TournamentScreen({
           className="fixed inset-x-4 top-[calc(100px+var(--safe-top))] z-[65] rounded-xl border border-negative/40 bg-[#2a1717] px-4 py-3 text-[15px] font-semibold text-negative text-center shadow-lg"
         >
           {notice}
+        </div>
+      )}
+
+      {toast && !big && !sheet && !askWinner && (
+        <div
+          role="status"
+          className="home-reveal fixed inset-x-4 bottom-[calc(69px+var(--safe-bottom))] z-[65] min-h-14 ps-4 pe-1.5 rounded-xl border border-border bg-surface-elevated shadow-lg flex items-center gap-2 text-base font-semibold"
+        >
+          <span className="flex-1 min-w-0 truncate">{toast.text}</span>
+          <button
+            type="button"
+            className="min-h-11 px-4 text-accent"
+            onClick={() => {
+              setToast(null)
+              void tell(act.undo(toast.which))
+            }}
+          >
+            {t.tour.undo}
+          </button>
         </div>
       )}
 
@@ -406,11 +482,7 @@ export function TournamentScreen({
               (upcoming.kind === 'break'
                 ? t.tour.nextConfirmBreak
                 : fill(t.tour.nextConfirm, { to: blindsOf(upcoming) }))}
-            {(closesRebuy || position?.isBreak) && (
-              <b className="block mt-1 font-semibold text-warning">
-                {closesRebuy ? t.tour.nextClosesRebuy : t.tour.skipsBreak}
-              </b>
-            )}
+            <b className="block mt-1 font-semibold text-warning">{t.tour.nextClosesRebuy}</b>
           </p>
           <div className="flex gap-2">
             <Button variant="secondary" className="flex-1" onClick={() => setSheet(null)}>
@@ -421,7 +493,7 @@ export function TournamentScreen({
               disabled={busy}
               onClick={() => {
                 setSheet(null)
-                void turn('next')
+                void skip()
               }}
             >
               {t.tour.move}
@@ -447,7 +519,7 @@ export function TournamentScreen({
         error={levelsError}
       />
 
-      {askWinner && !big && (
+      {askWinner && !big && !closing && (
         <WinnerSheet
           onClose={() => setPutOff(state.version)}
           winner={people.get(winner)}
@@ -464,8 +536,25 @@ export function TournamentScreen({
           state={state}
           people={people}
           rebuyOpen={rebuyOpen}
-          onBust={act.bust}
-          onUndo={(commandId) => act.undo((e) => e.command_id === commandId)}
+          onBust={bust}
+        />
+      )}
+      {sheet === 'end' && started && !winner && (
+        <EndSheet
+          // Somebody went out or came back meanwhile: the split starts over.
+          key={state.players.map((p) => `${p.out}${p.entries}`).join()}
+          onClose={leaveEnd}
+          state={state}
+          people={people}
+          onWinner={(order) => void endWithWinner(order)}
+          onDeal={async (deal) => {
+            const outcome = await act.deal(deal)
+            if (!outcome.code) {
+              setSheet(null)
+              setStopped(false)
+            }
+            return outcome
+          }}
         />
       )}
       <AddPlayerSheet

@@ -6,6 +6,7 @@ import {
   addEntry,
   bustPlayers,
   finishTournament,
+  finishWithDeal,
   getTournamentEvents,
   getTournamentState,
   removeEntry,
@@ -18,7 +19,7 @@ import {
   type TournamentSettings,
 } from '@/lib/db/tournaments'
 import { elapsedAt } from '@/lib/tournament/clock'
-import type { TournamentEvent, TournamentState } from '@/lib/tournament/types'
+import type { TournamentDeal, TournamentEvent, TournamentState } from '@/lib/tournament/types'
 import { useServerClock } from './use-server-clock'
 
 const DEBOUNCE_MS = 100
@@ -255,6 +256,7 @@ export function useTournament(gameId: string | null, initial: TournamentState | 
       bust: (items: BustItem[]) => enqueue((g, id) => bustPlayers(createClient(), g, id, items)),
       add: (playerId: string) => enqueue((g, id) => addEntry(createClient(), g, id, playerId)),
       remove: (playerId: string) => enqueue((g, id) => removeEntry(createClient(), g, id, playerId)),
+      deal: (deal: TournamentDeal) => enqueue((g, id) => finishWithDeal(createClient(), g, id, deal)),
       finish: () => enqueue((g, id) => finishTournament(createClient(), g, id)),
       /** Takes back the newest action this fits, as the log has it right now. */
       undo: (which: (e: TournamentEvent) => boolean) => {

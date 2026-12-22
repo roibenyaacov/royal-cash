@@ -30,7 +30,7 @@ export function FinishedView({
   state: TournamentState
   events: TournamentEvent[]
   people: Map<string, TourPlayer>
-  /** Back to the question of who won. */
+  /** Back to the question of who won, or to the table when they split. */
   onFix: () => Promise<Outcome>
 }) {
   const { t } = useLocale()
@@ -154,7 +154,7 @@ export function FinishedView({
             if (code) setError(errorText(t, code))
           }}
         >
-          {t.tour.fixLastBust}
+          {state.deal ? t.tour.deal.undo : t.tour.fixLastBust}
         </button>
       </TournamentResults>
 

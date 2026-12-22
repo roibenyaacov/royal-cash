@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useLocale } from '@/lib/i18n/locale-context'
 import { fill } from '@/lib/i18n/fill'
 import {
@@ -15,7 +15,6 @@ import {
 } from '@/lib/tournament/clock'
 import { autoPercents, levelNumbers, startMs } from '@/lib/tournament/structure'
 import type { TournamentEvent, TournamentState } from '@/lib/tournament/types'
-import { PlayerAvatar } from '@/components/games/player-avatar'
 import { TrophyIcon } from '@/components/home/home-bits'
 import {
   bannerText,
@@ -31,7 +30,7 @@ import {
 } from './bits'
 import type { TourPlayer } from './tour-player'
 
-export type LiveTab = 'structure' | 'players' | 'prizes' | 'log'
+export type LiveTab = 'structure' | 'prizes' | 'log'
 
 const mainButton =
   'w-full min-h-[52px] rounded-[10px] text-[17px] flex items-center justify-center gap-2 active:brightness-90'
@@ -53,9 +52,9 @@ export function LiveView({
   rebuyOpen,
   onToggle,
   onAddLevels,
-  onBust,
-  onRebuy,
-  onNewPlayer,
+  onSkip,
+  onEnd,
+  board,
   onWinner,
   onUndo,
 }: {
@@ -73,10 +72,12 @@ export function LiveView({
   rebuyOpen: boolean
   onToggle: () => void
   onAddLevels?: () => void
-  onBust: () => void
-  /** The screen of who buys more. */
-  onRebuy: () => void
-  onNewPlayer: () => void
+  /** On to the next level or break, now. */
+  onSkip: () => void
+  /** Ending it before one player has all the chips; shown when few are left. */
+  onEnd?: () => void
+  /** The money and the players. */
+  board: ReactNode
   /** Only one is left: who won. */
   onWinner: () => void
   onUndo: (event: TournamentEvent) => void
@@ -102,7 +103,6 @@ export function LiveView({
   const levelEnd = startMs(state.levels, position.index + 1)
   const tabs: [LiveTab, string][] = [
     ['structure', t.tour.tabStructure],
-    ['players', t.tour.tabPlayers],
     ['prizes', t.tour.tabPrizes],
     ['log', t.tour.tabLog],
   ]
@@ -116,15 +116,6 @@ export function LiveView({
         >
           <Icon name={banner.icon} className="w-[18px] h-[18px]" />
           <span className="flex-1">{banner.text}</span>
-          {rebuyOpen && !decided && (
-            <button
-              type="button"
-              onClick={onRebuy}
-              className="-me-1.5 h-9 px-4 rounded-lg bg-warning text-black font-semibold active:brightness-90 relative after:absolute after:-inset-y-1.5 after:inset-x-0"
-            >
-              {t.tour.rebuy}
-            </button>
-          )}
         </div>
       )}
 
@@ -175,14 +166,54 @@ export function LiveView({
 
       {position.isLast && onAddLevels && <DashedButton onClick={onAddLevels}>{t.tour.addLevels}</DashedButton>}
 
-      <div className="grid grid-cols-3 gap-2">
+      {decided ? (
+        <button type="button" onClick={onWinner} className={`${mainButton} bg-accent text-black font-semibold`}>
+          <TrophyIcon className="w-5 h-5" />
+          {fill(t.tour.isWinner, { name: people.get(state.players.find((p) => !p.out)?.player_id ?? '')?.name ?? '' })}
+        </button>
+      ) : (
+        <div className={`grid gap-2 ${position.isLast ? '' : 'grid-cols-2'}`}>
+          <button
+            type="button"
+            onClick={onToggle}
+            disabled={busy}
+            className={`${mainButton} ${
+              paused ? 'bg-accent text-black font-semibold' : 'bg-surface-elevated border border-border'
+            }`}
+          >
+            <Icon name={paused ? 'play' : 'pause'} className="w-[18px] h-[18px]" />
+            {paused ? t.tour.resume : t.tour.pause}
+          </button>
+          {!position.isLast && (
+            <button
+              type="button"
+              onClick={onSkip}
+              disabled={busy}
+              className={`${mainButton} bg-surface-elevated border border-border`}
+            >
+              <Icon name="skip" className="w-[18px] h-[18px]" />
+              {t.tour.skip}
+            </button>
+          )}
+        </div>
+      )}
+
+      {board}
+
+      {onEnd && (
+        <button type="button" onClick={onEnd} className={`${mainButton} border border-accent/55 text-accent font-semibold`}>
+          <TrophyIcon className="w-5 h-5" />
+          {t.tour.deal.title}
+        </button>
+      )}
+
+      <div className="grid grid-cols-2 gap-2">
         {[
           [t.tour.left, ltr(`${state.players_left}/${state.players.length}`)],
           [
             t.tour.average,
             thousands(Math.round((state.entries * state.starting_stack) / Math.max(1, state.players_left))),
           ],
-          [t.tour.pot, cash(state.pot, t, state.currency)],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl bg-surface border border-border py-2.5 px-1.5">
             <Fact label={label}>{value}</Fact>
@@ -200,36 +231,6 @@ export function LiveView({
           </span>
         )}
       </div>
-
-      {decided ? (
-        <button type="button" onClick={onWinner} className={`${mainButton} bg-accent text-black font-semibold`}>
-          <TrophyIcon className="w-5 h-5" />
-          {fill(t.tour.isWinner, { name: people.get(state.players.find((p) => !p.out)?.player_id ?? '')?.name ?? '' })}
-        </button>
-      ) : (
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={onToggle}
-            disabled={busy}
-            className={`${mainButton} ${
-              paused ? 'bg-accent text-black font-semibold' : 'bg-surface-elevated border border-border'
-            }`}
-          >
-            <Icon name={paused ? 'play' : 'pause'} className="w-[18px] h-[18px]" />
-            {paused ? t.tour.resume : t.tour.pause}
-          </button>
-          <button
-            type="button"
-            onClick={onBust}
-            className={`${mainButton} ${
-              paused ? 'bg-surface-elevated border border-border' : 'bg-accent text-black font-semibold'
-            }`}
-          >
-            {rebuyOpen ? t.tour.bustOrRebuy : t.tour.bust}
-          </button>
-        </div>
-      )}
 
       <div role="tablist" className="flex rounded-lg border border-border overflow-hidden">
         {tabs.map(([key, label]) => (
@@ -250,40 +251,6 @@ export function LiveView({
 
       {tab === 'structure' && (
         <Structure state={state} position={position} elapsedMs={elapsedMs} now={now} events={events} />
-      )}
-      {tab === 'players' && (
-        <>
-        <div className={cardClass}>
-          {[...state.players]
-            .sort((a, b) => Number(a.out) - Number(b.out) || (a.place ?? 0) - (b.place ?? 0))
-            .map((p) => {
-              const person = people.get(p.player_id)
-              return (
-                <div key={p.player_id} className={`min-h-[52px] px-4 flex items-center gap-3 ${p.out ? 'opacity-50' : ''}`}>
-                  <PlayerAvatar
-                    playerId={person?.avatarSeed ?? p.player_id}
-                    imageUrl={person?.imageUrl}
-                    name={person?.name}
-                    size={34}
-                    muted={p.out}
-                  />
-                  <span className="flex-1 min-w-0 truncate text-base">{person?.name ?? ''}</span>
-                  {p.entries > 1 && (
-                    <span className="text-[15px] text-text-secondary tabular-nums">
-                      {fill(t.tour.entriesN, { n: ltr(p.entries) })}
-                    </span>
-                  )}
-                  {p.out && (
-                    <span className="text-[15px] text-text-secondary">
-                      {p.place ? fill(t.tour.place, { n: ltr(p.place) }) : t.tour.out}
-                    </span>
-                  )}
-                </div>
-              )
-            })}
-        </div>
-        {rebuyOpen && <DashedButton onClick={onNewPlayer}>{t.tour.newPlayer}</DashedButton>}
-        </>
       )}
       {tab === 'prizes' && (
         <div className={cardClass}>

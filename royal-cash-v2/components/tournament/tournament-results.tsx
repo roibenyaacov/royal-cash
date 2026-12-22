@@ -8,6 +8,8 @@ import type { Expense } from '@/lib/domain/types'
 import { dayMonth } from '@/lib/tournament/setup'
 import { placeRows, stopMinutes, stops } from '@/lib/tournament/results'
 import type { TournamentEvent, TournamentState } from '@/lib/tournament/types'
+import { PlayerAvatar } from '@/components/games/player-avatar'
+import { TrophyIcon } from '@/components/home/home-bits'
 import { ChevronForward } from '@/components/ui/chevron'
 import { cardClass, cash, DashedButton, Icon, ltr } from './bits'
 import { Podium } from './podium'
@@ -15,7 +17,7 @@ import { netTone, ResultTable, Section, Transfers, useSigned } from './result-bi
 import { TimeCard } from './time-card'
 import type { TourPlayer } from './tour-player'
 
-/** How it ended: the evening's hours, the podium, every place, and who pays whom. */
+/** How it ended: the evening's hours, the podium or the split, every place, and who pays whom. */
 export function TournamentResults({
   state,
   events,
@@ -81,13 +83,33 @@ export function TournamentResults({
         ]}
       />
 
-      <Podium
-        prizes={state.prizes}
-        places={Math.min(3, rows.length)}
-        top={78}
-        currency={state.currency}
-        winners={rows.map((r) => people.get(r.playerId))}
-      />
+      {state.deal ? (
+        <Section title={t.tour.deal.split}>
+          <div className="rounded-xl border border-accent/55 bg-surface overflow-hidden divide-y divide-border">
+            {rows.slice(0, state.deal.prizes.length).map((r) => {
+              const p = people.get(r.playerId)
+              return (
+                <div key={r.playerId} className="min-h-[68px] px-4 flex items-center gap-3">
+                  <PlayerAvatar playerId={p?.avatarSeed ?? r.playerId} imageUrl={p?.imageUrl} name={p?.name} size={46} />
+                  <span className="min-w-0 truncate text-[17px] font-semibold">{p?.name ?? ''}</span>
+                  {r.place === 1 && <TrophyIcon className="w-5 h-5 shrink-0 text-accent" />}
+                  <span className="flex-1 text-end text-xl font-bold tabular-nums text-accent">
+                    {cash(r.prize, t, state.currency)}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        </Section>
+      ) : (
+        <Podium
+          prizes={state.prizes}
+          places={Math.min(3, rows.length)}
+          top={78}
+          currency={state.currency}
+          winners={rows.map((r) => people.get(r.playerId))}
+        />
+      )}
 
       <Section title={t.tour.allPlaces}>
         <ResultTable
