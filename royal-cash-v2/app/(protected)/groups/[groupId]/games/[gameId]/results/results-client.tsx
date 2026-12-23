@@ -77,15 +77,18 @@ export default function ResultsClient({
     setFinalizing(true)
     setSaveError('')
     try {
-      await finalizeGameAction(gameId, groupId)
-      return true
+      if ((await finalizeGameAction(gameId, groupId)) === 'saved') return true
+      // Another game opened meanwhile: the page comes back without the transfers.
+      setFinalizing(false)
+      router.refresh()
+      return false
     } catch (err) {
       console.error('Failed to finalize game:', err)
       setSaveError(t.results.saveFailed)
       setFinalizing(false)
       return false
     }
-  }, [gameId, groupId])
+  }, [gameId, groupId, router])
 
   const finalizeAndNavigate = useCallback(async () => {
     if (finalizing) return

@@ -61,7 +61,25 @@ export function SavedTournament({
       return false
     }
   }
-  const save = () => run(() => finalizeGameAction(gameId, groupId), `/groups/${groupId}`, t.tour.errors.save_failed)
+  async function save(): Promise<boolean> {
+    setBusy(true)
+    setError('')
+    try {
+      const saved = (await finalizeGameAction(gameId, groupId)) === 'saved'
+      if (saved) router.push(`/groups/${groupId}`)
+      else {
+        // A table opened meanwhile: the page comes back without the transfers.
+        setBusy(false)
+        router.refresh()
+      }
+      return saved
+    } catch (err) {
+      console.error('Failed to save the tournament:', err)
+      setError(t.tour.errors.save_failed)
+      setBusy(false)
+      return false
+    }
+  }
   const edit = async () => {
     await run(() => reopenGameAction(gameId), `/groups/${groupId}/games/${gameId}`, t.results.reopenFailed)
   }

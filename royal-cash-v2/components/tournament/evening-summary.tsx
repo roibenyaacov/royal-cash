@@ -128,7 +128,13 @@ export function EveningSummary({
     setBusy(true)
     setError('')
     try {
-      for (const p of parts) if (!p.saved) await finalizeGameAction(p.id, groupId)
+      for (const p of parts) {
+        if (p.saved || (await finalizeGameAction(p.id, groupId)) === 'saved') continue
+        // A table opened meanwhile: the page comes back saying which.
+        setBusy(false)
+        router.refresh()
+        return false
+      }
       setDone(true)
       setBusy(false)
       window.scrollTo(0, 0)

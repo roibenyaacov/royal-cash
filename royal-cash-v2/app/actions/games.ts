@@ -37,6 +37,8 @@ import {
   authorizeActiveGameMutation,
 } from '@/lib/server/authorize-game'
 import { dateOfNight, isMerged, loadEvening, settleAfterClose, settleAfterReopen } from '@/lib/server/evening'
+import { getNight } from '@/lib/db/night'
+import { awaitsOthers } from '@/lib/calculations/night'
 import { calcPlayerBuyIns } from '@/lib/calculations/buy-ins'
 import { calcAllPlayerBalances } from '@/lib/calculations/balance'
 import { calcSettlements } from '@/lib/calculations/settlement'
@@ -1158,10 +1160,16 @@ export async function reopenGameAction(
   return { wasFinalized }
 }
 
+/**
+ * Saves a closed game to the group's history. `waits`: another game of its
+ * evening is not closed yet, so nothing was saved; the evening is closed only
+ * once all of them are. Checked here because the phone may not know yet about
+ * a table someone else has just opened.
+ */
 export async function finalizeGameAction(
   gameId: string,
   groupId: string,
-): Promise<void> {
+): Promise<'saved' | 'waits'> {
   const supabase = await createClient()
   const {
     data: { user },
@@ -1177,7 +1185,13 @@ export async function finalizeGameAction(
 
   if (game.finalized_at) {
     revalidatePath(`/groups/${groupId}`)
-    return
+    return 'saved'
+  }
+
+  if (awaitsOthers(await getNight(supabase, game), gameId)) {
+    revalidatePath(`/groups/${groupId}/games/${gameId}/results`)
+    revalidatePath(`/groups/${groupId}/games/${gameId}/evening`)
+    return 'waits'
   }
 
   // Prefer the atomic RPC (migration 021): mark finalized + stats upsert
@@ -1210,7 +1224,7 @@ export async function finalizeGameAction(
     const didFinalize = await dbFinalizeGame(supabase, gameId)
     if (!didFinalize) {
       revalidatePath(`/groups/${groupId}`)
-      return
+      return 'saved'
     }
 
     try {
@@ -1228,6 +1242,7 @@ export async function finalizeGameAction(
 
   revalidatePath(`/groups/${groupId}`)
   revalidatePath(`/groups/${groupId}/games/${gameId}/results`)
+  return 'saved'
 }
 
 export async function deleteGameAction(

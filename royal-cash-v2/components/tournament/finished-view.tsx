@@ -104,7 +104,12 @@ export function FinishedView({
         router.replace(`/groups/${groupId}/games/${gameId}/evening`)
         return true
       }
-      await finalizeGameAction(gameId, groupId)
+      if ((await finalizeGameAction(gameId, groupId)) === 'waits') {
+        // A table opened meanwhile: the evening goes on.
+        rememberHomeGroup(groupId)
+        router.push('/groups')
+        return false
+      }
       router.push(`/groups/${groupId}`)
       return true
     } catch (err) {
