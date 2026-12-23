@@ -87,6 +87,20 @@ function parseToken(token: string, hands: HandMap, action: RangeAction = 'R') {
     }
   }
 
+  // Span: A5s-A2s, 99-66
+  const span = trimmed.match(/^([AKQJT2-9])([AKQJT2-9])([so]?)-([AKQJT2-9])([AKQJT2-9])\3$/)
+  if (span) {
+    const [, high, from, suit, endHigh, to] = span
+    const pair = !suit
+    if (pair ? high !== from || endHigh !== to : high !== endHigh) return
+    for (const rank of RANKS) {
+      if (RANK_VALUE[rank] <= RANK_VALUE[from] && RANK_VALUE[rank] >= RANK_VALUE[to]) {
+        hands[pair ? pairKey(rank) : `${high}${rank}${suit}`] = action
+      }
+    }
+    return
+  }
+
   // Exact combo: JTs, T9s, KQo, T9o, AA, etc.
   if (/^([AKQJT2-9])\1$/.test(trimmed)) {
     hands[trimmed] = action

@@ -43,6 +43,13 @@ describe('parseRangeString', () => {
     expect(hands['AJo']).toBeUndefined()
   })
 
+  it('parses spans', () => {
+    expect(Object.keys(parseRangeString('A5s-A3s, 99-77')).sort()).toEqual(
+      ['77', '88', '99', 'A3s', 'A4s', 'A5s'],
+    )
+    expect(parseRangeString('A5s-K3s')).toEqual({})
+  })
+
   it('parses exact combos', () => {
     const hands = parseRangeString('JTs, T9s, KQo')
     expect(hands['JTs']).toBe('R')
@@ -57,21 +64,21 @@ describe('UTG 8-max RFI chart', () => {
     expect(gridHasRaise('66', 'UTG')).toBe(false)
   })
 
-  it('raises ATs+ but not A9s', () => {
+  it('raises ATs+ but not A2s', () => {
     expect(gridHasRaise('ATs', 'UTG')).toBe(true)
-    expect(gridHasRaise('A9s', 'UTG')).toBe(false)
+    expect(gridHasRaise('A2s', 'UTG')).toBe(false)
   })
 
-  it('raises AQo+ but not AJo', () => {
+  it('raises AQo+ but not ATo', () => {
     expect(gridHasRaise('AQo', 'UTG')).toBe(true)
-    expect(gridHasRaise('AJo', 'UTG')).toBe(false)
+    expect(gridHasRaise('ATo', 'UTG')).toBe(false)
   })
 })
 
 describe('BTN 8-max RFI chart', () => {
-  it('raises wide suited and A2o+', () => {
+  it('raises wide suited and A3o+', () => {
     expect(gridHasRaise('72s', 'BTN')).toBe(false)
-    expect(gridHasRaise('A2o', 'BTN')).toBe(true)
+    expect(gridHasRaise('A3o', 'BTN')).toBe(true)
     expect(gridHasRaise('T9o', 'BTN')).toBe(true)
   })
 })
