@@ -17,13 +17,13 @@ describe('newDrill', () => {
   it('only asks about situations that can happen, with the table’s own answer', () => {
     for (const d of drills) {
       if (d.raiser) expect(seatsBefore(d.seat)).toContain(d.raiser)
-      else expect(d.seat).not.toBe('BB')
       expect(d.advice).toEqual(preflopAdvice(d.seat, d.raiser, handKey(d.high, d.low, d.suited)))
     }
   })
 
   it('brings up every seat and every answer', () => {
     expect(new Set(drills.map((d) => d.seat)).size).toBe(8)
+    expect(drills.some((d) => d.seat === 'BB' && !d.raiser)).toBe(true)
     for (const action of ['raise', 'call', 'fold']) {
       const share = drills.filter((d) => d.advice.action === action).length / drills.length
       expect(share, action).toBeGreaterThan(0.05)

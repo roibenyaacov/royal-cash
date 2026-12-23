@@ -10,7 +10,7 @@ import {
 
 export type Drill = {
   seat: Seat
-  /** The seat that raised, or null when everyone before folded. */
+  /** The seat that raised, or null when nobody did. */
   raiser: Seat | null
   high: string
   low: string
@@ -20,7 +20,7 @@ export type Drill = {
 
 const pick = <T>(list: T[], random: () => number): T => list[Math.floor(random() * list.length)]
 
-/** A fold worth asking about: 9-4 offsuit teaches nothing. */
+/** A fold or check worth asking about: 9-4 offsuit teaches nothing. */
 const tempting = (high: string, low: string, suited: boolean) =>
   suited || high === 'A' || RANK_LABELS.indexOf(low) <= RANK_LABELS.indexOf('8')
 
@@ -32,17 +32,17 @@ export function newDrill(random: () => number = Math.random): Drill {
   const facing = random() < 0.5
   // Calling a raise is mostly a big blind play, so half the raises are met there.
   const seat =
-    facing && random() < 0.5 ? 'BB' : pick(facing ? SEATS.slice(1) : SEATS.slice(0, -1), random)
+    facing && random() < 0.5 ? 'BB' : pick(facing ? SEATS.slice(1) : [...SEATS], random)
   const raiser = facing ? pick(seatsBefore(seat), random) : null
 
-  const hands: Record<TableAction, Drill[]> = { raise: [], call: [], fold: [] }
+  const hands: Record<TableAction, Drill[]> = { raise: [], call: [], check: [], fold: [] }
   RANK_LABELS.forEach((row, i) =>
     RANK_LABELS.forEach((col, j) => {
       const advice = preflopAdvice(seat, raiser, getHandKey(i, j))
       if (!advice) return
       const [high, low] = i <= j ? [row, col] : [col, row]
       const suited = i < j
-      if (advice.action === 'fold' && !tempting(high, low, suited)) return
+      if (['fold', 'check'].includes(advice.action) && !tempting(high, low, suited)) return
       hands[advice.action].push({ seat, raiser, high, low, suited, advice })
     }),
   )

@@ -6,13 +6,14 @@ import {
   ACTION_COLOR,
   preflopAdvice,
   rankFace,
+  tableActions,
   type Seat,
   type TableAction,
 } from '@/lib/poker/preflop-table'
 
 type Props = {
   seat: Seat
-  /** The seat that raised, or null when everyone before folded. */
+  /** The seat that raised, or null when nobody did. */
   raiser: Seat | null
   /** False while it is still unknown who raised: the squares stay blank. */
   ready: boolean
@@ -33,8 +34,11 @@ export function PreflopChart({ seat, raiser, ready, suited, hand, onPick }: Prop
   const names: Record<TableAction, string> = {
     raise: t.tools.raise,
     call: t.tools.call,
+    check: t.tools.check,
     fold: t.tools.fold,
   }
+
+  const actions = tableActions(seat, raiser)
 
   return (
     <div dir="ltr" className="relative">
@@ -90,12 +94,12 @@ export function PreflopChart({ seat, raiser, ready, suited, hand, onPick }: Prop
         dir="auto"
         className="absolute bottom-0 left-0 flex flex-col gap-1 text-sm leading-5 text-text-secondary"
       >
-        {(['raise', 'call', 'fold'] as const).map((a) => (
+        {actions.toReversed().map((a) => (
           <Key key={a} background={ACTION_COLOR[a]}>
             {names[a]}
           </Key>
         ))}
-        <Key background={split('raise', 'fold')}>{t.tools.preflopCloseShort}</Key>
+        <Key background={split('raise', actions[0])}>{t.tools.preflopCloseShort}</Key>
       </div>
     </div>
   )

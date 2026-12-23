@@ -41,6 +41,7 @@ export function PreflopInfo({
               <Toggle checked={chart} onChange={onChart} label={t.tools.preflopShowChart} />
               {chart && <p>{t.tools.preflopChartHint}</p>}
               <p>{t.tools.preflopAssumes}</p>
+              <p>{t.tools.preflopBigBlind}</p>
               <p>{t.tools.preflopCloseMeans}</p>
               <p>
                 {t.tools.preflopSource}{' '}

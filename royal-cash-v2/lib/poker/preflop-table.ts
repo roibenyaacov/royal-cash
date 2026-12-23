@@ -1,5 +1,5 @@
 import { parseRangeString } from './preflop-range-parser'
-import { OPEN_RANGES, VS_RAISE_RANGES, type SpotRange } from './preflop-ranges'
+import { BIG_BLIND_UNRAISED, OPEN_RANGES, VS_RAISE_RANGES, type SpotRange } from './preflop-ranges'
 
 /** The eight seats in the order they act before the flop. */
 export const SEATS = ['UTG', 'UTG1', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'] as const
@@ -16,11 +16,16 @@ export const SEAT_LABELS: Record<Seat, string> = {
   BB: 'BB',
 }
 
-export type TableAction = 'raise' | 'call' | 'fold'
+export type TableAction = 'raise' | 'call' | 'check' | 'fold'
+
+/** What there is to choose from: nobody raised the big blind, so checking is free. */
+export const tableActions = (seat: Seat, raiser: Seat | null): TableAction[] =>
+  seat === 'BB' && !raiser ? ['check', 'raise'] : ['fold', 'call', 'raise']
 
 export const ACTION_COLOR: Record<TableAction, string> = {
   raise: 'var(--color-positive)',
   call: '#60a5fa',
+  check: '#60a5fa',
   fold: 'var(--color-negative)',
 }
 
@@ -33,7 +38,7 @@ export type Advice = {
   orElse?: TableAction
 }
 
-const ACTION: Record<string, TableAction> = { R: 'raise', C: 'call', F: 'fold' }
+const ACTION: Record<string, TableAction> = { R: 'raise', C: 'call', X: 'check', F: 'fold' }
 
 const RANK_ORDER = 'AKQJT98765432'
 
@@ -66,15 +71,14 @@ function adviceMap(range: SpotRange): Map<string, Advice> {
 
 /**
  * What to do with `hand` in `seat`. `raiser` is the seat that raised, or null
- * when everyone before folded. Null for a spot that can't happen: a raise from
- * a seat that acts later, or a hand folded round to the big blind.
+ * when nobody did. Null for a raise from a seat that acts later.
  */
 export function preflopAdvice(seat: Seat, raiser: Seat | null, hand: string): Advice | null {
   const range = raiser
     ? VS_RAISE_RANGES[seat]?.[raiser]
     : seat === 'BB'
-      ? undefined
+      ? BIG_BLIND_UNRAISED
       : OPEN_RANGES[seat]
   if (!range) return null
-  return adviceMap(range).get(hand) ?? { action: 'fold' }
+  return adviceMap(range).get(hand) ?? { action: tableActions(seat, raiser)[0] }
 }

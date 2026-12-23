@@ -46,8 +46,7 @@ export function PreflopTable({ chart }: { chart: boolean }) {
     const stillBefore = raiser !== null && seatsBefore(next).includes(raiser)
     setSeat(next)
     if (!stillBefore) setRaiser(null)
-    // Folded round to the big blind, the hand is already over.
-    setRaised(next === 'BB' || stillBefore)
+    setRaised(stillBefore)
   }
 
   /** Ready for the next hand, in the same seat. */
@@ -56,7 +55,7 @@ export function PreflopTable({ chart }: { chart: boolean }) {
     setRanks([])
     setSuitedPick(null)
     setRaiser(null)
-    setRaised(seat === 'BB')
+    setRaised(false)
   }
 
   function pickRank(rank: string) {
@@ -127,7 +126,7 @@ export function PreflopTable({ chart }: { chart: boolean }) {
 
       {seat && (
         <div className="mt-3 flex flex-col gap-2.5">
-          {before.length > 0 && seat !== 'BB' && (
+          {before.length > 0 && (
             <div className="grid grid-cols-[1fr_84px_84px] items-center gap-2">
               <span className="text-base font-bold text-text-primary">{t.tools.preflopRaised}</span>
               <Choice

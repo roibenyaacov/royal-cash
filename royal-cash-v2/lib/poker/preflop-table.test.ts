@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PREFLOP_CHARTS, POSITIONS, RANK_LABELS, countRaisePercent, getHandKey } from './preflop-data'
-import { OPEN_RANGES, VS_RAISE_RANGES, type SpotRange } from './preflop-ranges'
+import { BIG_BLIND_UNRAISED, OPEN_RANGES, VS_RAISE_RANGES, type SpotRange } from './preflop-ranges'
 import { SEATS, handKey, preflopAdvice, seatsBefore } from './preflop-table'
 import { parseRangeString } from './preflop-range-parser'
 
@@ -8,14 +8,15 @@ const ALL_HANDS = RANK_LABELS.flatMap((_, i) => RANK_LABELS.map((_, j) => getHan
 
 const spots: [string, SpotRange][] = [
   ...Object.entries(OPEN_RANGES),
+  ['BB unraised', BIG_BLIND_UNRAISED],
   ...SEATS.flatMap((s) =>
     seatsBefore(s).map((r): [string, SpotRange] => [`${s} v ${r}`, VS_RAISE_RANGES[s]![r]!]),
   ),
 ]
 
 describe('preflop ranges', () => {
-  it('cover all 35 spots, each hand listed at most once', () => {
-    expect(spots).toHaveLength(35)
+  it('cover all 36 spots, each hand listed at most once', () => {
+    expect(spots).toHaveLength(36)
     for (const [name, range] of spots) {
       const hands = Object.values(range).flatMap((r) => Object.keys(parseRangeString(r)))
       expect(new Set(hands).size, name).toBe(hands.length)
@@ -31,12 +32,13 @@ describe('preflop ranges', () => {
     }
   })
 
-  it('always raise aces and always fold seven-deuce', () => {
+  it('always raise aces and never play seven-deuce', () => {
     for (const seat of SEATS) {
       for (const raiser of [null, ...seatsBefore(seat)]) {
-        if (seat === 'BB' && !raiser) continue
         expect(preflopAdvice(seat, raiser, 'AA')).toEqual({ action: 'raise' })
-        expect(preflopAdvice(seat, raiser, '72o')).toEqual({ action: 'fold' })
+        expect(preflopAdvice(seat, raiser, '72o')).toEqual({
+          action: seat === 'BB' && !raiser ? 'check' : 'fold',
+        })
       }
     }
   })
@@ -54,8 +56,13 @@ describe('preflopAdvice', () => {
     expect(preflopAdvice('BB', 'UTG1', '99')).toEqual({ action: 'call' })
   })
 
+  it('never folds the big blind when nobody raised', () => {
+    const advice = ALL_HANDS.map((h) => preflopAdvice('BB', null, h)!)
+    expect(advice.every((a) => a.action === 'raise' || a.action === 'check')).toBe(true)
+    expect(preflopAdvice('BB', null, '98s')).toEqual({ action: 'check', orElse: 'raise' })
+  })
+
   it('has no answer for spots that cannot happen', () => {
-    expect(preflopAdvice('BB', null, 'AA')).toBeNull()
     expect(preflopAdvice('LJ', 'CO', 'AA')).toBeNull()
     expect(preflopAdvice('CO', 'CO', 'AA')).toBeNull()
   })

@@ -139,6 +139,7 @@ export function PreflopVerdict({ advice, children }: { advice: Advice; children?
   const actionName: Record<TableAction, string> = {
     raise: t.tools.raise,
     call: t.tools.call,
+    check: t.tools.check,
     fold: t.tools.fold,
   }
 

@@ -7,7 +7,12 @@ import { impact } from '@/lib/native/feedback'
 import { Button } from '@/components/ui/button'
 import { PreflopFelt, PreflopVerdict } from '@/components/tools/preflop-felt'
 import { isRight, newDrill } from '@/lib/poker/preflop-drill'
-import { ACTION_COLOR, SEAT_LABELS, type TableAction } from '@/lib/poker/preflop-table'
+import {
+  ACTION_COLOR,
+  SEAT_LABELS,
+  tableActions,
+  type TableAction,
+} from '@/lib/poker/preflop-table'
 
 /** Random situations, one after the other: answer, see if it was right, next. */
 export function PreflopTraining() {
@@ -19,6 +24,7 @@ export function PreflopTraining() {
   const actionName: Record<TableAction, string> = {
     raise: t.tools.raise,
     call: t.tools.call,
+    check: t.tools.check,
     fold: t.tools.fold,
   }
   const right = answer !== null && isRight(drill.advice, answer)
@@ -54,7 +60,9 @@ export function PreflopTraining() {
               ? fill(t.tools.preflopRaisedLabel, { seat: SEAT_LABELS[drill.raiser] })
               : drill.seat === 'UTG'
                 ? t.tools.preflopYouOpen
-                : t.tools.preflopAllFolded}
+                : drill.seat === 'BB'
+                  ? t.tools.preflopNobodyRaised
+                  : t.tools.preflopAllFolded}
           </span>
         )}
       </PreflopFelt>
@@ -69,8 +77,8 @@ export function PreflopTraining() {
           {!answer ? t.tools.preflopWhatNow : right ? t.tools.preflopRight : t.tools.preflopWrong}
         </p>
 
-        <div className="grid grid-cols-3 gap-2">
-          {(['fold', 'call', 'raise'] as const).map((a) => (
+        <div className="grid auto-cols-fr grid-flow-col gap-2">
+          {tableActions(drill.seat, drill.raiser).map((a) => (
             <button
               key={a}
               type="button"

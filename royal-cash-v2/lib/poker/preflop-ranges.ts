@@ -1,18 +1,28 @@
 // What to do before the flop: 8 seats, 100 big blinds, opens to 2.5bb (3bb from
-// the small blind), nobody limped or called. Hands not listed are a fold.
+// the small blind), nobody limped or called. Hands not listed are a
+// fold, or a check in the big blind when nobody raised.
 //
 // Based on GTO MAX's free charts, which ask for a link back, with close hands
 // marked by our own rules and equity calculation: docs/PREFLOP-RESEARCH.md.
 // Two-letter keys are close hands: the first letter is where they lean, the
-// second is the other option (R raise, C call, F fold).
+// second is the other option (R raise, C call, F fold, X check).
 
 import type { Seat } from './preflop-table'
 
 export type SpotRange = Partial<
-  Record<'raise' | 'call' | 'RF' | 'RC' | 'CR' | 'CF' | 'FR' | 'FC', string>
+  Record<'raise' | 'call' | 'RF' | 'RC' | 'CR' | 'CF' | 'FR' | 'FC' | 'XR', string>
 >
 
-/** Everyone before you folded. The big blind has no such decision. */
+/**
+ * The big blind when players only called. No free chart covers it, so this is
+ * our own estimate: hands with at least 55% against a typical caller raise.
+ */
+export const BIG_BLIND_UNRAISED: SpotRange = {
+  raise: '77+, ATs+, KJs+, AJo+, KQo',
+  XR: '66-22, A9s-A2s, KTs-K9s, QJs-Q9s, JTs-J9s, T9s-T8s, 98s, 87s, ATo, KJo',
+}
+
+/** Everyone before you folded. */
 export const OPEN_RANGES: Record<Exclude<Seat, 'BB'>, SpotRange> = {
   UTG: {
     raise: '77+, ATs+, A5s-A3s, KTs+, QJs, AJo+, KQo',
