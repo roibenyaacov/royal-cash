@@ -35,7 +35,7 @@ export const awaitsOthers = (night: NightGame[], gameId: string): boolean =>
 
 const HOUR = 3_600_000
 /** A table open for longer than this was left open, not played. */
-export const LONGEST_NIGHT = 12 * HOUR
+const LONGEST_NIGHT = 12 * HOUR
 const LONGEST_GAP = 3 * HOUR
 
 const dayBefore = (date: string) =>

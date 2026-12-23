@@ -42,7 +42,6 @@ export function PreflopInfo({
               {chart && <p>{t.tools.preflopChartHint}</p>}
               <p>{t.tools.preflopAssumes}</p>
               <p>{t.tools.preflopCloseMeans}</p>
-              <p>{t.tools.preflopStudy}</p>
               <p>
                 {t.tools.preflopSource}{' '}
                 <a
