@@ -261,39 +261,6 @@ export default function GroupDetailClient({
           </section>
         ))}
 
-        {unsavedGames.length > 0 && (
-          <section>
-            <p className="text-xs font-semibold text-warning mb-3 uppercase tracking-wider">
-              {t.game.unsavedGames}
-            </p>
-            <IosListGroup>
-              {unsavedGames.map((g) => (
-                <IosListRow
-                  key={g.id}
-                  href={`/groups/${groupId}/games/${g.id}/results`}
-                  className="py-3.5 min-h-[56px]"
-                  leading={<KindIcon kind={g.kind} />}
-                  trailing={
-                    <span className="text-xs font-medium text-warning shrink-0">
-                      {t.game.notSavedYet}
-                    </span>
-                  }
-                >
-                  <p className="text-[17px] font-medium text-text-primary truncate leading-snug">
-                    {g.name}
-                  </p>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    {formatGameDate(g.date ?? g.created_at, locale)}
-                  </p>
-                </IosListRow>
-              ))}
-            </IosListGroup>
-            <p className="text-xs text-text-muted mt-2 px-1">
-              {t.game.unsavedGamesHint}
-            </p>
-          </section>
-        )}
-
         <section className="pt-2">
           <p className="text-xs font-semibold text-text-muted mb-3 uppercase tracking-wider">
             {t.groups.podiumTitle}
@@ -364,6 +331,39 @@ export default function GroupDetailClient({
                 </IosListRow>
               ))}
             </IosListGroup>
+          </section>
+        )}
+
+        {unsavedGames.length > 0 && (
+          <section>
+            <p className="text-sm font-semibold text-warning mb-3 uppercase tracking-wider">
+              {t.game.unsavedGames}
+            </p>
+            <IosListGroup>
+              {unsavedGames.map((g) => (
+                <IosListRow
+                  key={g.id}
+                  href={`/groups/${groupId}/games/${g.id}/results`}
+                  className="py-3.5 min-h-[56px]"
+                  leading={<KindIcon kind={g.kind} />}
+                  trailing={
+                    <span className="text-sm font-medium text-warning shrink-0">
+                      {t.game.notSavedYet}
+                    </span>
+                  }
+                >
+                  <p className="text-[17px] font-medium text-text-primary truncate leading-snug">
+                    {g.name}
+                  </p>
+                  <p className="text-sm text-text-muted mt-0.5">
+                    {formatGameDate(g.date ?? g.created_at, locale)}
+                  </p>
+                </IosListRow>
+              ))}
+            </IosListGroup>
+            <p className="text-sm text-text-muted mt-2 px-1">
+              {t.game.unsavedGamesHint}
+            </p>
           </section>
         )}
 

@@ -324,7 +324,6 @@ export default function GroupsClient({
               players={byId}
               currency="ILS"
               nights={home.boardNights}
-              historyHref={`/groups/${group.id}`}
             />
           </Reveal>
         )}

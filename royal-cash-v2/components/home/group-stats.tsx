@@ -30,13 +30,11 @@ export function GroupBoard({
   players,
   currency,
   nights,
-  historyHref,
 }: {
   rows: BoardRow[]
   players: Map<string, HomePlayer>
   currency: Currency
   nights: number
-  historyHref: string
 }) {
   const { t } = useLocale()
   const symbol = t.currency[currency] ?? '₪'
@@ -49,11 +47,6 @@ export function GroupBoard({
             {t.home.table}
             <span className="text-text-muted font-normal"> · {t.home.tableHint.replace('{n}', String(nights))}</span>
           </>
-        }
-        action={
-          <Link href={historyHref} className="text-sm text-accent">
-            {t.home.history}
-          </Link>
         }
       />
       {top.length === 0 ? (

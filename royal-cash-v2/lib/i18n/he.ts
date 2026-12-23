@@ -569,7 +569,6 @@ export const he = {
     tableHint: '{n} משחקים אחרונים',
     tableEmpty: 'אחרי הערב הראשון תופיע כאן הטבלה',
     recentNights: 'ערבים אחרונים',
-    history: 'היסטוריה',
     entries: 'כניסות',
     noWinner: 'בלי מנצח',
     roster: 'השחקנים',

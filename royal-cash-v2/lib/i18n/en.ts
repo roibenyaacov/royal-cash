@@ -576,7 +576,6 @@ export const en = {
     tableHint: 'last {n} games',
     tableEmpty: 'The table shows up after your first night',
     recentNights: 'Recent nights',
-    history: 'History',
     entries: 'entries',
     noWinner: 'No winner',
     roster: 'Players',
