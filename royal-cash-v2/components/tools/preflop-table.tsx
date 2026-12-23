@@ -69,6 +69,15 @@ export function PreflopTable({ chart }: { chart: boolean }) {
     setRaised(next === 'BB' || stillBefore)
   }
 
+  /** Ready for the next hand, in the same seat. */
+  function reset() {
+    void impact('light')
+    setRanks([])
+    setSuitedPick(null)
+    setRaiser(null)
+    setRaised(seat === 'BB')
+  }
+
   function pickRank(rank: string) {
     if (ranks.length === 2) {
       setRanks([rank])
@@ -137,6 +146,28 @@ export function PreflopTable({ chart }: { chart: boolean }) {
             </button>
           )
         })}
+
+        {seat && (ranks.length > 0 || raiser !== null) && (
+          <button
+            type="button"
+            aria-label={t.tools.preflopReset}
+            onClick={reset}
+            className="absolute bottom-0 right-0 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface-elevated text-text-primary transition-transform active:scale-90"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-5 w-5"
+              aria-hidden
+            >
+              <path d="M4 4v6h6M4.6 15a8 8 0 1 0 1.2-8.2L4 10" />
+            </svg>
+          </button>
+        )}
 
         <div
           aria-live="polite"

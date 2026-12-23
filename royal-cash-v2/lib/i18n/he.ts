@@ -418,6 +418,7 @@ export const he = {
     preflopPickHand: 'בחר יד בטבלה',
     preflopShowChart: 'הצג את הטבלה המלאה',
     preflopChartHint: 'בטבלה: מעל האלכסון אותה צורה, מתחתיו צורות שונות. שני צבעים אומרים גבולי.',
+    preflopReset: 'איפוס',
     preflopLocked: 'נעול כל עוד אתה בשולחן',
     preflopBackToTable: 'חזרה לשולחן',
     calcDesc: 'חישוב אקוויטי עם סימולציית מונטה קרלו',

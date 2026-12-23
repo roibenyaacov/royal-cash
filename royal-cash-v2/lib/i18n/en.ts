@@ -425,6 +425,7 @@ export const en = {
     preflopPickHand: 'Pick a hand from the chart',
     preflopShowChart: 'Show the full chart',
     preflopChartHint: 'In the chart: suited above the diagonal, offsuit below. Two colours mean close.',
+    preflopReset: 'Reset',
     preflopLocked: 'Locked while you are at a table',
     preflopBackToTable: 'Back to the table',
     calcDesc: 'Equity calculation with Monte Carlo simulation',
