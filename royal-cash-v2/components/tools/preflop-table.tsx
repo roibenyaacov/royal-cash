@@ -29,8 +29,8 @@ const SPOTS: Record<Seat, [number, number]> = {
 
 const COLOR: Record<TableAction, string> = {
   raise: 'var(--color-positive)',
-  call: '#facc15',
-  fold: '#c4c4c8',
+  call: '#60a5fa',
+  fold: 'var(--color-negative)',
 }
 
 const face = (rank: string) => (rank === 'T' ? '10' : rank)
@@ -155,14 +155,11 @@ export function PreflopTable() {
                     : { borderColor: COLOR[advice.action], background: COLOR[advice.action] }
                 }
               >
-                {advice.orElse ? t.tools.preflopClose : actionName[advice.action]}
+                {actionName[advice.action]}
               </span>
               {advice.orElse && (
                 <span dir="auto" className="text-[15px] leading-snug text-text-primary">
-                  {fill(t.tools.preflopLean, {
-                    action: actionName[advice.action],
-                    other: actionName[advice.orElse],
-                  })}
+                  {fill(t.tools.preflopClose, { other: actionName[advice.orElse] })}
                 </span>
               )}
             </>
@@ -196,14 +193,14 @@ export function PreflopTable() {
           )}
 
           {raised && (
-            <div dir="ltr" className="flex flex-wrap gap-1.5">
+            <div dir="ltr" className="grid grid-cols-4 gap-1.5">
               {before.map((s) => (
                 <button
                   key={s}
                   type="button"
                   aria-pressed={s === raiser}
                   onClick={() => setRaiser(s)}
-                  className={`min-h-[44px] flex-[1_0_76px] rounded-[var(--radius-button)] border text-[15px] font-bold transition-colors ${
+                  className={`min-h-[44px] rounded-[var(--radius-button)] border text-[15px] font-bold transition-colors ${
                     s === raiser
                       ? 'border-positive bg-[#14532d] text-text-primary'
                       : 'border-border bg-surface-elevated text-text-primary'
