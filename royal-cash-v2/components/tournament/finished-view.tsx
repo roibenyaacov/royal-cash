@@ -110,7 +110,7 @@ export function FinishedView({
         router.push('/groups')
         return false
       }
-      router.push(`/groups/${groupId}`)
+      router.replace('/groups')
       return true
     } catch (err) {
       console.error('Failed to save the tournament:', err)

@@ -174,6 +174,7 @@ export default function GroupDetailClient({
       <PageHeader
         title={group.name}
         showBack
+        onBack={() => router.push('/groups')}
         action={
           <HeaderIconButton
             label={t.groups.settings}
@@ -336,7 +337,7 @@ export default function GroupDetailClient({
         )}
 
         {historyGames.length > 0 && (
-          <section>
+          <section id="history" className="scroll-mt-28">
             <p className="text-xs font-semibold text-text-muted mb-3 uppercase tracking-wider">
               {t.game.gameHistory}
             </p>

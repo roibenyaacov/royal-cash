@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { getGroups } from '@/lib/db/groups'
 import { getMyLiveGames, getTournamentState } from '@/lib/db/tournaments'
 import { getEveningToClose } from '@/lib/db/night'
+import { getPlayerGroupStats } from '@/lib/db/stats'
 import { getProfile } from '@/lib/db/profile'
 import { getGroupPlayers, getPlayersByIds } from '@/lib/db/players'
 import {
@@ -12,10 +14,10 @@ import {
   type GroupSummary,
 } from '@/lib/db/home'
 import { buildBoard, summarizeNight, type Night } from '@/lib/display/home-board'
-import { HOME_GROUP_COOKIE } from '@/components/home/group-chips'
+import { HOME_GROUP_COOKIE } from '@/lib/home-group'
 import type { HomePlayer } from '@/components/home/group-stats'
 import GroupsClient, { type HomeData } from './groups-client'
-import type { Game, Player } from '@/lib/domain/types'
+import type { Game, Player, PlayerGroupStats } from '@/lib/domain/types'
 
 const toHomePlayer = (p: Player): HomePlayer => ({
   id: p.id,
@@ -44,7 +46,7 @@ export default async function GroupsPage() {
   const firstName = fullName.trim().split(/\s+/)[0] ?? ''
 
   if (groups.length === 0) {
-    return <GroupsClient initialGroups={[]} firstName={firstName} home={null} />
+    return <GroupsClient initialGroups={[]} firstName={firstName} home={null} renderId={randomUUID()} />
   }
 
   const lastPlayed = (id: string) => summaries.get(id)?.lastGameDate ?? ''
@@ -63,8 +65,9 @@ export default async function GroupsPage() {
     (g, i) => g.group_id !== group.id && live.findIndex((o) => o.group_id === g.group_id) === i,
   )
 
-  const [players, nights, evening, liveDetails] = await Promise.all([
+  const [players, stats, nights, evening, liveDetails] = await Promise.all([
     getGroupPlayers(supabase, group.id).catch(() => [] as Player[]),
+    getPlayerGroupStats(supabase, group.id).catch(() => [] as PlayerGroupStats[]),
     getGroupNights(supabase, group.id).catch(() => ({ recent: [] as Night[], cash: [] as Night[] })),
     getEveningToClose(supabase, group.id, new Date().getTime()).catch(() => null),
     Promise.all(
@@ -113,6 +116,11 @@ export default async function GroupsPage() {
     })),
     lastNightDate: summaries.get(group.id)?.lastGameDate ?? null,
     players: players.map(toHomePlayer),
+    roster: players,
+    stats,
+    currentUserId: user?.id ?? null,
+    // Groups that predate migration 035 behave as "everyone may remove".
+    canRemovePlayers: group.owner_id === user?.id || group.members_can_remove_players !== false,
     extraPlayers: others.map(toHomePlayer),
     live: liveDetails.filter((g) => g != null),
     evening,
@@ -128,5 +136,5 @@ export default async function GroupsPage() {
     recent: nights.recent.map(summarizeNight),
   }
 
-  return <GroupsClient initialGroups={groups} firstName={firstName} home={home} />
+  return <GroupsClient initialGroups={groups} firstName={firstName} home={home} renderId={randomUUID()} />
 }

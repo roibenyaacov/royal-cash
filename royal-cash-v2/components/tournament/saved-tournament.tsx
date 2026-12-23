@@ -66,7 +66,7 @@ export function SavedTournament({
     setError('')
     try {
       const saved = (await finalizeGameAction(gameId, groupId)) === 'saved'
-      if (saved) router.push(`/groups/${groupId}`)
+      if (saved) router.replace('/groups')
       else {
         // A table opened meanwhile: the page comes back without the transfers.
         setBusy(false)

@@ -139,8 +139,9 @@ export async function createGameAction(
     })
   }
 
-  // The group page lists active games.
+  // The home and the group page list active games.
   revalidatePath(`/groups/${groupId}`)
+  revalidatePath('/groups')
   return game
 }
 

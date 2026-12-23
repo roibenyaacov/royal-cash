@@ -90,7 +90,7 @@ export default async function HomePreview({
   if (state === 'new') {
     return (
       <div className="flex flex-col min-h-dvh pb-[68px]">
-        <GroupsClient initialGroups={[]} firstName="רועי" home={null} />
+        <GroupsClient initialGroups={[]} firstName="רועי" home={null} renderId="preview" />
         <BottomNav />
       </div>
     )
@@ -106,6 +106,10 @@ export default async function HomePreview({
     ],
     lastNightDate: '2026-12-14',
     players,
+    roster: [],
+    stats: [],
+    currentUserId: null,
+    canRemovePlayers: true,
     extraPlayers: [],
     live: [
       ...(live
@@ -135,7 +139,7 @@ export default async function HomePreview({
 
   return (
     <div className="flex flex-col min-h-dvh pb-[68px]">
-      <GroupsClient initialGroups={[]} firstName="רועי" home={home} />
+      <GroupsClient initialGroups={[]} firstName="רועי" home={home} renderId="preview" />
       <BottomNav />
     </div>
   )

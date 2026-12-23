@@ -16,13 +16,15 @@ type PageHeaderProps = {
 
 export function PageHeader({ title, showBack = false, onBack, action, start }: PageHeaderProps) {
   const router = useRouter()
+  // Opened straight from a link, there is no page before this one.
+  const goBack = () => (window.history.length > 1 ? router.back() : router.push('/groups'))
 
   return (
     <header className="sticky top-11 z-30 bg-bg/90 backdrop-blur-xl border-b border-border/80">
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-2 min-h-[44px] gap-1">
         <div className="flex items-center justify-self-start min-w-0">
           {showBack ? (
-            <BackButton onClick={onBack ?? (() => router.back())} />
+            <BackButton onClick={onBack ?? goBack} />
           ) : (
             start ?? null
           )}
