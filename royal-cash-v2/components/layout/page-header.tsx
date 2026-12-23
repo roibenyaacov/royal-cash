@@ -10,9 +10,11 @@ type PageHeaderProps = {
   /** Instead of the page before this one. */
   onBack?: () => void
   action?: ReactNode
+  /** Where the back button goes, on a page that has none. */
+  start?: ReactNode
 }
 
-export function PageHeader({ title, showBack = false, onBack, action }: PageHeaderProps) {
+export function PageHeader({ title, showBack = false, onBack, action, start }: PageHeaderProps) {
   const router = useRouter()
 
   return (
@@ -21,7 +23,9 @@ export function PageHeader({ title, showBack = false, onBack, action }: PageHead
         <div className="flex items-center justify-self-start min-w-0">
           {showBack ? (
             <BackButton onClick={onBack ?? (() => router.back())} />
-          ) : null}
+          ) : (
+            start ?? null
+          )}
         </div>
 
         <h1 className="text-[17px] font-semibold text-text-primary truncate max-w-[min(220px,42vw)] text-center leading-tight px-1">
