@@ -172,11 +172,13 @@ export function RecentNights({
 // ---------------------------------------------------------------------------
 export function PlayersStrip({
   players,
-  manageHref,
+  onManage,
+  onPick,
   onInvite,
 }: {
   players: HomePlayer[]
-  manageHref: string
+  onManage: () => void
+  onPick: (playerId: string) => void
   onInvite: () => void
 }) {
   const { t } = useLocale()
@@ -185,9 +187,9 @@ export function PlayersStrip({
       <SectionTitle
         title={t.home.roster}
         action={
-          <Link href={manageHref} className="text-sm text-accent">
+          <button type="button" onClick={onManage} className="text-sm text-accent">
             {t.home.manage}
-          </Link>
+          </button>
         }
       />
       <div className="-mx-4 px-4 flex gap-3.5 overflow-x-auto no-scrollbar">
@@ -198,7 +200,7 @@ export function PlayersStrip({
           <span className="text-sm text-text-secondary">{t.home.invite}</span>
         </button>
         {players.map((p) => (
-          <Link key={p.id} href={manageHref} className="shrink-0 w-14 flex flex-col items-center gap-1.5">
+          <button key={p.id} type="button" onClick={() => onPick(p.id)} className="shrink-0 w-14 flex flex-col items-center gap-1.5">
             <span className="relative">
               <Avatar p={p} size={52} />
               {p.linked && (
@@ -206,7 +208,7 @@ export function PlayersStrip({
               )}
             </span>
             <span className="text-sm text-text-secondary truncate max-w-full">{p.name}</span>
-          </Link>
+          </button>
         ))}
       </div>
     </section>

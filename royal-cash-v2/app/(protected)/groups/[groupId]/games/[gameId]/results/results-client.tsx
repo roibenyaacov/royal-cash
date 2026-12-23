@@ -93,8 +93,8 @@ export default function ResultsClient({
 
   const finalizeAndNavigate = useCallback(async () => {
     if (finalizing) return
-    if (await finalize()) router.push(`/groups/${groupId}`)
-  }, [finalizing, finalize, groupId, router])
+    if (await finalize()) router.replace('/groups')
+  }, [finalizing, finalize, router])
 
   // Send the game back to the cash-out form with the entered amounts intact,
   // for when the settlements come out wrong and need a correction.
@@ -168,7 +168,7 @@ export default function ResultsClient({
     if (outcome === 'unavailable') window.open(waUrl, '_blank', 'noopener,noreferrer')
 
     await notifySuccess()
-    router.push(`/groups/${groupId}`)
+    router.replace('/groups')
   }, [
     t,
     locale,

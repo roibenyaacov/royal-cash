@@ -1,22 +1,36 @@
 'use client'
 
+import type { MouseEvent } from 'react'
 import Link from 'next/link'
 import { useLocale } from '@/lib/i18n/locale-context'
 import { CashIcon, Chevron, GOLD, TrophyIcon } from './home-bits'
 
 // The two ways to start a night, side by side. Both belong to the group on
 // screen, so there is never a "which group?" question. With fewer than two
-// players they lead to the group page, where players are added.
-export function HomeActions({ groupId, canOpen }: { groupId: string; canOpen: boolean }) {
+// players they ask for players first.
+export function HomeActions({
+  groupId,
+  canOpen,
+  onNeedPlayers,
+}: {
+  groupId: string
+  canOpen: boolean
+  onNeedPlayers: () => void
+}) {
   const { t } = useLocale()
-  const cashHref = canOpen ? `/groups/${groupId}/games/new` : `/groups/${groupId}`
-  const tourHref = canOpen ? `/groups/${groupId}/tournaments/new` : `/groups/${groupId}`
+  const ask = canOpen
+    ? undefined
+    : (e: MouseEvent) => {
+        e.preventDefault()
+        onNeedPlayers()
+      }
 
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-2 gap-2.5">
         <Link
-          href={cashHref}
+          href={`/groups/${groupId}/games/new`}
+          onClick={ask}
           className="relative overflow-hidden rounded-[18px] p-4 min-h-[116px] flex flex-col justify-between text-black active:scale-[0.97] transition-transform"
           style={{ background: GOLD }}
         >
@@ -28,7 +42,8 @@ export function HomeActions({ groupId, canOpen }: { groupId: string; canOpen: bo
         </Link>
 
         <Link
-          href={tourHref}
+          href={`/groups/${groupId}/tournaments/new`}
+          onClick={ask}
           className="relative overflow-hidden rounded-[18px] p-4 min-h-[116px] flex flex-col justify-between text-accent border border-accent/45 active:scale-[0.97] transition-transform"
           style={{ background: 'linear-gradient(160deg, #1f1b10 0%, #151515 70%)' }}
         >

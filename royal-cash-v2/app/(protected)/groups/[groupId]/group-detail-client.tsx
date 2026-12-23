@@ -174,6 +174,7 @@ export default function GroupDetailClient({
       <PageHeader
         title={group.name}
         showBack
+        onBack={() => router.push('/groups')}
         action={
           <HeaderIconButton
             label={t.groups.settings}

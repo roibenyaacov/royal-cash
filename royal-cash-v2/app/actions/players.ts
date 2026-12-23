@@ -17,7 +17,10 @@ export async function createPlayerAction(
 
   await assertGroupMember(supabase, groupId, user.id)
 
-  return dbCreatePlayer(supabase, groupId, displayName, phone)
+  const player = await dbCreatePlayer(supabase, groupId, displayName, phone)
+  revalidatePath(`/groups/${groupId}`)
+  revalidatePath('/groups')
+  return player
 }
 
 export async function linkPlayerToSelfAction(playerId: string) {
@@ -28,6 +31,7 @@ export async function linkPlayerToSelfAction(playerId: string) {
   const result = await linkPlayerToSelf(supabase, playerId)
   if (result.success) {
     revalidatePath(`/groups/${result.groupId}`)
+    revalidatePath('/groups')
     revalidatePath('/profile')
   }
   return result
@@ -76,4 +80,5 @@ export async function removePlayerAction(
 
   revalidatePath(`/groups/${groupId}`)
   revalidatePath(`/groups/${groupId}/players/${playerId}`)
+  revalidatePath('/groups')
 }

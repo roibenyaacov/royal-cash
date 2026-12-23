@@ -4,6 +4,7 @@ import {
   useState,
   useCallback,
   useMemo,
+  useRef,
   useOptimistic,
   useTransition,
 } from 'react'
@@ -19,7 +20,7 @@ import { ExpenseSheet, type ExpenseDraft } from '@/components/expenses/expense-s
 import { ExpenseListSheet } from '@/components/expenses/expense-list-sheet'
 import { GameActivityLog } from '@/components/games/game-activity-log'
 import { createClient } from '@/lib/supabase/client'
-import { getGame, getGameRosterPlayers, getGamePlayers } from '@/lib/db/games'
+import { getGame, isGameGone, getGameRosterPlayers, getGamePlayers } from '@/lib/db/games'
 import { getGroupPlayers } from '@/lib/db/players'
 import { getGameBuyIns } from '@/lib/db/buy-ins'
 import { getGameCashOuts } from '@/lib/db/cashouts'
@@ -375,6 +376,10 @@ export default function ActiveGameClient({
     (currentUserPlayerId != null &&
       managerPlayerIds.includes(currentUserPlayerId))
 
+  // Someone else deleted the table while it was open here.
+  const [gone, setGone] = useState(false)
+  const leaving = useRef(false)
+
   // Realtime + slow polling refreshes the authoritative serverState.
   const fetchData = useCallback(async () => {
     const supabase = createClient()
@@ -400,6 +405,10 @@ export default function ActiveGameClient({
       ])
 
       if (gameData) setGame(gameData)
+      else if (!leaving.current && (await isGameGone(supabase, gameId))) {
+        setGone(true)
+        return
+      }
       setServerState({
         players: rosterPlayers,
         allGroupPlayers: allPlayers,
@@ -417,7 +426,7 @@ export default function ActiveGameClient({
     }
   }, [gameId, groupId])
 
-  useGameRealtime(gameId, fetchData)
+  useGameRealtime(gone ? null : gameId, fetchData)
 
   const visiblePlayers = useMemo(
     () => players.filter((p) => calcPlayerBuyIns(buyIns, p.id) > 0),
@@ -1358,19 +1367,34 @@ export default function ActiveGameClient({
   const handleDeleteGame = async () => {
     if (deletingGame) return
     setDeletingGame(true)
+    leaving.current = true
     try {
       await deleteGameAction(groupId, gameId)
       // replace (not push) so the now-deleted game page leaves the history —
-      // otherwise Back lands on a 404. refresh re-pulls the group's data so
+      // otherwise Back lands on a 404. The action renders the home again, so
       // the deleted table is gone from its lists.
-      router.replace(`/groups/${groupId}`)
-      router.refresh()
+      router.replace('/groups')
     } catch (err) {
       console.error('Failed to delete game:', err)
+      leaving.current = false
       throw err
     } finally {
       setDeletingGame(false)
     }
+  }
+
+  if (gone) {
+    return (
+      <>
+        <PageHeader title={game.name} showBack onBack={() => router.replace('/groups')} />
+        <main className="flex-1 flex flex-col items-center justify-center gap-5 px-6">
+          <p className="text-xl font-bold">{t.game.gone}</p>
+          <Button className="min-w-40" onClick={() => router.replace('/groups')}>
+            {t.tour.toHome}
+          </Button>
+        </main>
+      </>
+    )
   }
 
   const symbol = t.currency[game.currency]

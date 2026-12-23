@@ -2,10 +2,9 @@
 
 import { useRouter } from 'next/navigation'
 import { useTransition } from 'react'
+import { HOME_GROUP_COOKIE } from '@/lib/home-group'
 import { useLocale } from '@/lib/i18n/locale-context'
-import { PlusGlyph } from './home-bits'
-
-export const HOME_GROUP_COOKIE = 'rc_home_group'
+import { Chevron, PlusGlyph } from './home-bits'
 
 export type HomeGroupChip = { id: string; name: string; live: boolean }
 
@@ -14,8 +13,9 @@ export function rememberHomeGroup(groupId: string) {
   document.cookie = `${HOME_GROUP_COOKIE}=${groupId}; path=/; max-age=31536000; samesite=lax`
 }
 
-// The groups as chips under the title: the one on screen in gold, a tap on
-// another swaps the whole home to it, and the dashed chip makes a new one.
+// The groups as chips under the title: the one on screen in gold, a tap on it
+// opens the group's page, a tap on another swaps the whole home to it, and the
+// dashed chip makes a new one.
 // The choice is kept in a cookie so the server renders that group next time.
 export function GroupChips({
   groups,
@@ -31,7 +31,11 @@ export function GroupChips({
   const [pending, startTransition] = useTransition()
 
   const select = (id: string) => {
-    if (id === selectedId || pending) return
+    if (pending) return
+    if (id === selectedId) {
+      router.push(`/groups/${id}`)
+      return
+    }
     rememberHomeGroup(id)
     startTransition(() => router.refresh())
   }
@@ -53,6 +57,7 @@ export function GroupChips({
           >
             {g.live && <span className="w-1.5 h-1.5 rounded-full bg-positive" />}
             <span className="max-w-[160px] truncate">{g.name}</span>
+            {on && <Chevron className="shrink-0" />}
           </button>
         )
       })}

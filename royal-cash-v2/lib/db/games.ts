@@ -50,6 +50,12 @@ export async function getGame(
   return data
 }
 
+/** Deleted, as opposed to unreadable just now. */
+export async function isGameGone(supabase: SupabaseClient, gameId: string): Promise<boolean> {
+  const { data, error } = await supabase.from('games').select('id').eq('id', gameId).maybeSingle()
+  return !error && !data
+}
+
 export async function createGame(
   supabase: SupabaseClient,
   game: Omit<Game, 'id' | 'created_at' | 'closed_at' | 'finalized_at'>,

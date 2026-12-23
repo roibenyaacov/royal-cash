@@ -262,8 +262,8 @@ export function TournamentScreen({
         <PageHeader title={state.name} showBack />
         <main className="flex-1 flex flex-col items-center justify-center gap-5 px-6">
           <p className="text-xl font-bold">{t.tour.gone}</p>
-          <Button className="min-w-40" onClick={() => router.replace(`/groups/${groupId}`)}>
-            {t.tour.toGroup}
+          <Button className="min-w-40" onClick={() => router.replace('/groups')}>
+            {t.tour.toHome}
           </Button>
         </main>
       </>
@@ -613,7 +613,7 @@ export function TournamentScreen({
             setNotice(t.tour.errors.other)
             throw err
           }
-          router.replace(`/groups/${groupId}`)
+          router.replace('/groups')
         }}
       />
     </>

@@ -17,6 +17,7 @@ import { generateGroupInviteLink } from '@/app/actions/invites'
 import { getGroupInviteUrl } from '@/lib/site-url'
 import { GroupChips, rememberHomeGroup, type HomeGroupChip } from '@/components/home/group-chips'
 import { HomeActions, ParallelStart } from '@/components/home/home-actions'
+import { ManagePlayersSheet, type PlayersView } from '@/components/home/manage-players-sheet'
 import { LiveHero } from '@/components/home/live-hero'
 import { EveningCard } from '@/components/tournament/evening-card'
 import { TournamentHero } from '@/components/home/tournament-hero'
@@ -27,19 +28,25 @@ import {
   type HomePlayer,
 } from '@/components/home/group-stats'
 import { Chevron, GOLD, Reveal } from '@/components/home/home-bits'
+import { useFreshOnReturn } from '@/hooks/use-fresh-on-return'
 import { useLiveGamesWatch } from '@/hooks/use-live-games-watch'
 import type { NightGame } from '@/lib/calculations/night'
 import { greetingKey } from '@/lib/display/home'
 import type { BoardRow, NightSummary } from '@/lib/display/home-board'
 import type { LiveGameSnapshot } from '@/lib/db/home'
 import type { TournamentState } from '@/lib/tournament/types'
-import type { Currency, Group } from '@/lib/domain/types'
+import type { Currency, Group, Player, PlayerGroupStats } from '@/lib/domain/types'
 
 export type HomeData = {
   group: { id: string; name: string }
   chips: HomeGroupChip[]
   lastNightDate: string | null
   players: HomePlayer[]
+  /** The same players in full, for managing them here. */
+  roster: Player[]
+  stats: PlayerGroupStats[]
+  currentUserId: string | null
+  canRemovePlayers: boolean
   /** One-night players who appear in results but not in the roster. */
   extraPlayers: HomePlayer[]
   /** Every table open in this group now, oldest first. */
@@ -71,10 +78,12 @@ export default function GroupsClient({
   initialGroups,
   firstName = '',
   home,
+  renderId,
 }: {
   initialGroups: Group[]
   firstName?: string
   home: HomeData | null
+  renderId: string
 }) {
   const { t } = useLocale()
   const router = useRouter()
@@ -82,7 +91,10 @@ export default function GroupsClient({
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setNow(new Date()), [])
 
+  useFreshOnReturn(renderId)
   useLiveGamesWatch(home?.liveIds ?? NO_GAMES, home?.evening ?? null)
+
+  const [playersView, setPlayersView] = useState<PlayersView>(null)
 
   // ----- create group -----
   const [showCreate, setShowCreate] = useState(false)
@@ -290,7 +302,7 @@ export default function GroupsClient({
               {home.evening ? (
                 <ParallelStart groupId={group.id} kinds={missingKinds} canOpen={canOpen} />
               ) : (
-                <HomeActions groupId={group.id} canOpen={canOpen} />
+                <HomeActions groupId={group.id} canOpen={canOpen} onNeedPlayers={() => setPlayersView('list')} />
               )}
             </Reveal>
           ) : (
@@ -337,7 +349,8 @@ export default function GroupsClient({
         <Reveal index={step++}>
           <PlayersStrip
             players={home.players}
-            manageHref={`/groups/${group.id}`}
+            onManage={() => setPlayersView('list')}
+            onPick={(player) => setPlayersView({ player, from: 'home' })}
             onInvite={() => {
               setShowInvite(true)
               if (!inviteUrl) handleGenerateInvite()
@@ -347,6 +360,16 @@ export default function GroupsClient({
       </main>
 
       {createSheet}
+
+      <ManagePlayersSheet
+        view={playersView}
+        setView={setPlayersView}
+        groupId={group.id}
+        roster={home.roster}
+        stats={home.stats}
+        currentUserId={home.currentUserId}
+        canRemove={home.canRemovePlayers}
+      />
 
       <BottomSheet open={showInvite} onClose={() => setShowInvite(false)} title={t.invites.inviteToGroup}>
         <div className="flex flex-col gap-4">
