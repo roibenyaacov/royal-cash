@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
@@ -38,6 +38,7 @@ export function PlayerSheet({
   onPlayerLinked,
   onPlayerRemoved,
 }: Props) {
+  const { t } = useLocale()
   const [claimUrl, setClaimUrl] = useState<string | null>(null)
   const [generating, setGenerating] = useState(false)
   const [linkingSelf, setLinkingSelf] = useState(false)

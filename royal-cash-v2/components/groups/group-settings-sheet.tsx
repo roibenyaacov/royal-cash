@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -19,6 +19,7 @@ type Props = {
 }
 
 export function GroupSettingsSheet({ open, onClose, ...rest }: Props) {
+  const { t } = useLocale()
   return (
     <BottomSheet open={open} onClose={onClose} title={t.groups.settings}>
       {/* Remounts on each open, so the form re-seeds from the current group. */}
@@ -33,6 +34,7 @@ function SettingsContent({
   isOwner,
   onSaved,
 }: Omit<Props, 'open'>) {
+  const { t } = useLocale()
   const currentBuyIn = group.default_buy_in ?? FALLBACK_GROUP_BUY_IN
   const currentCanRemove = group.members_can_remove_players ?? true
   const currentShowTable = group.show_group_table ?? false

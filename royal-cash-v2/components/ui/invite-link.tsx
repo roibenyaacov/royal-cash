@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { Button } from './button'
 import { BottomSheet } from './bottom-sheet'
 
@@ -13,6 +13,7 @@ type InviteLinkProps = {
 }
 
 export function InviteLink({ url, title, message }: InviteLinkProps) {
+  const { t } = useLocale()
   const [showQR, setShowQR] = useState(false)
   const [copied, setCopied] = useState(false)
 
