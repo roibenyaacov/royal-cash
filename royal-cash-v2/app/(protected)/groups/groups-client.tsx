@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useOptimistic, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useLocale } from '@/lib/i18n/locale-context'
@@ -11,6 +11,8 @@ import { MoneyInput } from '@/components/ui/money-input'
 import { Toggle } from '@/components/ui/toggle'
 import { Loading } from '@/components/ui/loading'
 import { InviteLink } from '@/components/ui/invite-link'
+import { GearIcon, HeaderIconButton } from '@/components/ui/header-icon-button'
+import { GroupSettingsSheet } from '@/components/groups/group-settings-sheet'
 import { PasteInvite } from '@/components/groups/paste-invite'
 import { createGroupAction } from '@/app/actions/groups'
 import { generateGroupInviteLink } from '@/app/actions/invites'
@@ -77,7 +79,7 @@ const NO_GAMES: string[] = []
 export default function GroupsClient({
   initialGroups,
   firstName = '',
-  home,
+  home: latest,
   renderId,
 }: {
   initialGroups: Group[]
@@ -91,10 +93,35 @@ export default function GroupsClient({
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setNow(new Date()), [])
 
+  // Every group shown so far is kept, so going back to one is immediate and the
+  // server's answer only updates it. A group not seen yet waits dimmed.
+  const [kept, setKept] = useState<{ latest: HomeData | null; byGroup: Record<string, HomeData> }>({
+    latest: null,
+    byGroup: {},
+  })
+  if (latest && latest !== kept.latest) {
+    setKept({ latest, byGroup: { ...kept.byGroup, [latest.group.id]: latest } })
+  }
+  const latestId = latest?.group.id ?? ''
+  const [pickedId, setPickedId] = useOptimistic(latestId)
+  const [switching, startSwitch] = useTransition()
+  const home = pickedId === latestId ? latest : (kept.byGroup[pickedId] ?? latest)
+  const waiting = home !== null && home.group.id !== pickedId
+
+  function pickGroup(id: string) {
+    // The cookie is what the server reads to know which group to render.
+    rememberHomeGroup(id)
+    startSwitch(() => {
+      setPickedId(id)
+      router.refresh()
+    })
+  }
+
   useFreshOnReturn(renderId)
-  useLiveGamesWatch(home?.liveIds ?? NO_GAMES, home?.evening ?? null)
+  useLiveGamesWatch(latest?.liveIds ?? NO_GAMES, latest?.evening ?? null)
 
   const [playersView, setPlayersView] = useState<PlayersView>(null)
+  const [showSettings, setShowSettings] = useState(false)
 
   // ----- create group -----
   const [showCreate, setShowCreate] = useState(false)
@@ -251,6 +278,8 @@ export default function GroupsClient({
 
   // ----- the group home -----
   const { group, live } = home
+  const fullGroup = initialGroups.find((g) => g.id === group.id)
+  const dim = `transition-opacity duration-150 ${waiting ? 'pointer-events-none opacity-40' : ''}`
   const seatedFor = (ids: string[]) =>
     ids.map((id) => byId.get(id)).filter((p): p is HomePlayer => !!p).map((p) => ({
       id: p.id,
@@ -266,17 +295,33 @@ export default function GroupsClient({
     <>
       <main className="flex-1 px-4 pt-3 pb-8 flex flex-col gap-6">
         <div className="flex flex-col gap-3.5">
-          <Reveal index={step++} className="px-1">
+          <Reveal index={step++} className="px-1 flex items-center justify-between gap-3">
             {/* The greeting waits for mount: it reads the viewer's own clock. */}
             <h1 className="text-2xl font-bold text-text-primary truncate min-h-8">
               {now && `${t.groups[greetingKey(now.getHours())]}${firstName ? `, ${firstName}` : ''}`}
             </h1>
+            <HeaderIconButton
+              label={t.groups.settings}
+              disabled={waiting}
+              onClick={() => setShowSettings(true)}
+              className="shrink-0"
+            >
+              <GearIcon />
+            </HeaderIconButton>
           </Reveal>
 
           <Reveal index={step++}>
-            <GroupChips groups={home.chips} selectedId={group.id} onAdd={() => setShowCreate(true)} />
+            <GroupChips
+              groups={latest?.chips ?? home.chips}
+              selectedId={pickedId}
+              busy={switching}
+              onSelect={pickGroup}
+              onAdd={() => setShowCreate(true)}
+            />
           </Reveal>
+        </div>
 
+        <div className={`flex flex-col gap-3.5 -mt-2.5 ${dim}`}>
           {home.liveElsewhere.map((g) => (
             <Reveal key={g.gameId} index={step++}>
               <Link
@@ -329,37 +374,50 @@ export default function GroupsClient({
           )}
         </div>
 
-        {home.board && (
+        <div className={`flex flex-col gap-6 ${dim}`}>
+          {home.board && (
+            <Reveal index={step++}>
+              <GroupBoard
+                rows={home.board}
+                players={byId}
+                currency="ILS"
+                nights={home.boardNights}
+              />
+            </Reveal>
+          )}
+
+          {home.recent.length > 0 && (
+            <Reveal index={step++}>
+              <RecentNights nights={home.recent} players={byId} currency="ILS" groupId={group.id} />
+            </Reveal>
+          )}
+
           <Reveal index={step++}>
-            <GroupBoard
-              rows={home.board}
-              players={byId}
-              currency="ILS"
-              nights={home.boardNights}
+            <PlayersStrip
+              players={home.players}
+              onManage={() => setPlayersView('list')}
+              onPick={(player) => setPlayersView({ player, from: 'home' })}
+              onInvite={() => {
+                setShowInvite(true)
+                if (!inviteUrl) handleGenerateInvite()
+              }}
             />
           </Reveal>
-        )}
-
-        {home.recent.length > 0 && (
-          <Reveal index={step++}>
-            <RecentNights nights={home.recent} players={byId} currency="ILS" groupId={group.id} />
-          </Reveal>
-        )}
-
-        <Reveal index={step++}>
-          <PlayersStrip
-            players={home.players}
-            onManage={() => setPlayersView('list')}
-            onPick={(player) => setPlayersView({ player, from: 'home' })}
-            onInvite={() => {
-              setShowInvite(true)
-              if (!inviteUrl) handleGenerateInvite()
-            }}
-          />
-        </Reveal>
+        </div>
       </main>
 
       {createSheet}
+
+      {fullGroup && (
+        <GroupSettingsSheet
+          open={showSettings}
+          onClose={() => setShowSettings(false)}
+          group={fullGroup}
+          isOwner={!!home.currentUserId && fullGroup.owner_id === home.currentUserId}
+          onSaved={() => router.refresh()}
+          onDeleted={() => router.refresh()}
+        />
+      )}
 
       <ManagePlayersSheet
         view={playersView}

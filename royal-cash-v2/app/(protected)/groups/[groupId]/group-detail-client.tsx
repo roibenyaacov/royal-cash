@@ -6,7 +6,6 @@ import { useLocale } from '@/lib/i18n/locale-context'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
-import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { Input } from '@/components/ui/input'
 import { InviteLink } from '@/components/ui/invite-link'
 import { IosListGroup, IosListRow } from '@/components/ui/ios-list'
@@ -22,7 +21,6 @@ import { WinPodium } from '@/components/groups/win-podium'
 import { Loading } from '@/components/ui/loading'
 import { createPlayerAction } from '@/app/actions/players'
 import { generateGroupInviteLink } from '@/app/actions/invites'
-import { archiveGroupAction } from '@/app/actions/groups'
 import { getGroupInviteUrl } from '@/lib/site-url'
 import { formatHour } from '@/lib/tournament/clock'
 import { dayMonth, weekday } from '@/lib/tournament/setup'
@@ -91,7 +89,6 @@ export default function GroupDetailClient({
   const [inviteUrl, setInviteUrl] = useState<string | null>(null)
   const [showInvite, setShowInvite] = useState(false)
   const [generatingInvite, setGeneratingInvite] = useState(false)
-  const [showArchive, setShowArchive] = useState(false)
 
   const isOwner = currentUserId === group.owner_id
   // Groups that predate migration 035 behave as "everyone may remove".
@@ -162,11 +159,6 @@ export default function GroupDetailClient({
     } finally {
       setGeneratingInvite(false)
     }
-  }
-
-  async function handleArchiveGroup() {
-    await archiveGroupAction(groupId)
-    router.push('/groups')
   }
 
   return (
@@ -367,18 +359,6 @@ export default function GroupDetailClient({
             </p>
           </section>
         )}
-
-        {isOwner && (
-          <section className="mt-auto pt-8 pb-2">
-            <button
-              type="button"
-              onClick={() => setShowArchive(true)}
-              className="w-full py-3 rounded-[10px] border border-negative/30 bg-negative/5 text-[14px] font-medium text-negative active:bg-negative/10 transition-colors min-h-[44px]"
-            >
-              {t.groups.archiveGroup}
-            </button>
-          </section>
-        )}
       </main>
 
       <BottomSheet
@@ -452,16 +432,7 @@ export default function GroupDetailClient({
           setGroup(next)
           router.refresh()
         }}
-      />
-
-      <ConfirmSheet
-        open={showArchive}
-        onClose={() => setShowArchive(false)}
-        title={t.groups.archiveGroup}
-        message={t.groups.archiveGroupWarning}
-        confirmLabel={t.groups.archiveGroupConfirm}
-        onConfirm={handleArchiveGroup}
-        requireTyping={group.name}
+        onDeleted={() => router.push('/groups')}
       />
     </>
   )

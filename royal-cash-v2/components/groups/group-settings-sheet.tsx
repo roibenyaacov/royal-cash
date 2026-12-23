@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { useLocale } from '@/lib/i18n/locale-context'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
+import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { Input } from '@/components/ui/input'
 import { MoneyInput } from '@/components/ui/money-input'
 import { Toggle } from '@/components/ui/toggle'
-import { updateGroupSettingsAction } from '@/app/actions/groups'
+import { archiveGroupAction, updateGroupSettingsAction } from '@/app/actions/groups'
 import { FALLBACK_GROUP_BUY_IN, type Group } from '@/lib/domain/types'
 
 type Props = {
@@ -16,15 +17,40 @@ type Props = {
   group: Group
   isOwner: boolean
   onSaved: (group: Group) => void
+  onDeleted: () => void
 }
 
-export function GroupSettingsSheet({ open, onClose, ...rest }: Props) {
+export function GroupSettingsSheet({ open, onClose, onDeleted, ...rest }: Props) {
   const { t } = useLocale()
+  const [confirmDelete, setConfirmDelete] = useState(false)
   return (
-    <BottomSheet open={open} onClose={onClose} title={t.groups.settings}>
-      {/* Remounts on each open, so the form re-seeds from the current group. */}
-      {open && <SettingsContent onClose={onClose} {...rest} />}
-    </BottomSheet>
+    <>
+      <BottomSheet open={open} onClose={onClose} title={t.groups.settings}>
+        {/* Remounts on each open, so the form re-seeds from the current group. */}
+        {open && (
+          <SettingsContent
+            onClose={onClose}
+            onDelete={() => {
+              onClose()
+              setConfirmDelete(true)
+            }}
+            {...rest}
+          />
+        )}
+      </BottomSheet>
+      <ConfirmSheet
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title={t.groups.archiveGroup}
+        message={t.groups.archiveGroupWarning}
+        confirmLabel={t.groups.archiveGroupConfirm}
+        onConfirm={async () => {
+          await archiveGroupAction(rest.group.id)
+          onDeleted()
+        }}
+        requireTyping={rest.group.name}
+      />
+    </>
   )
 }
 
@@ -33,7 +59,8 @@ function SettingsContent({
   group,
   isOwner,
   onSaved,
-}: Omit<Props, 'open'>) {
+  onDelete,
+}: Omit<Props, 'open' | 'onDeleted'> & { onDelete: () => void }) {
   const { t } = useLocale()
   const currentBuyIn = group.default_buy_in ?? FALLBACK_GROUP_BUY_IN
   const currentCanRemove = group.members_can_remove_players ?? true
@@ -114,7 +141,7 @@ function SettingsContent({
           value={buyIn}
           onChange={(e) => setBuyIn(e.target.value.replace(/\D/g, ''))}
         />
-        <p className="text-xs text-text-muted mt-1.5">{t.groups.defaultBuyInHint}</p>
+        <p className="text-sm text-text-muted mt-1.5">{t.groups.defaultBuyInHint}</p>
       </div>
 
       <Toggle
@@ -134,7 +161,7 @@ function SettingsContent({
       />
 
       {!isOwner && (
-        <p className="text-xs text-text-muted">{t.groups.ownerOnlyHint}</p>
+        <p className="text-sm text-text-muted">{t.groups.ownerOnlyHint}</p>
       )}
 
       {error && <p className="text-sm text-negative text-center">{error}</p>}
@@ -147,6 +174,16 @@ function SettingsContent({
           {saving ? t.common.loading : t.common.save}
         </Button>
       </div>
+
+      {isOwner && (
+        <button
+          type="button"
+          onClick={onDelete}
+          className="w-full py-3 rounded-[10px] border border-negative/30 bg-negative/5 text-[14px] font-medium text-negative active:bg-negative/10 transition-colors min-h-[44px]"
+        >
+          {t.groups.archiveGroup}
+        </button>
+      )}
     </div>
   )
 }

@@ -40,13 +40,16 @@ export default async function GroupsPage() {
     cookies(),
   ])
 
-  const profile = user ? await getProfile(supabase, user.id).catch(() => null) : null
-  const fullName =
-    profile?.full_name || (user?.user_metadata?.full_name as string | undefined) || ''
-  const firstName = fullName.trim().split(/\s+/)[0] ?? ''
+  // Not awaited here: it is read along with the group, not before it.
+  const firstNameOf = async () => {
+    const profile = user ? await getProfile(supabase, user.id).catch(() => null) : null
+    const fullName =
+      profile?.full_name || (user?.user_metadata?.full_name as string | undefined) || ''
+    return fullName.trim().split(/\s+/)[0] ?? ''
+  }
 
   if (groups.length === 0) {
-    return <GroupsClient initialGroups={[]} firstName={firstName} home={null} renderId={randomUUID()} />
+    return <GroupsClient initialGroups={[]} firstName={await firstNameOf()} home={null} renderId={randomUUID()} />
   }
 
   const lastPlayed = (id: string) => summaries.get(id)?.lastGameDate ?? ''
@@ -65,7 +68,8 @@ export default async function GroupsPage() {
     (g, i) => g.group_id !== group.id && live.findIndex((o) => o.group_id === g.group_id) === i,
   )
 
-  const [players, stats, nights, evening, liveDetails] = await Promise.all([
+  const [firstName, players, stats, nights, evening, liveDetails] = await Promise.all([
+    firstNameOf(),
     getGroupPlayers(supabase, group.id).catch(() => [] as Player[]),
     getPlayerGroupStats(supabase, group.id).catch(() => [] as PlayerGroupStats[]),
     getGroupNights(supabase, group.id).catch(() => ({ recent: [] as Night[], cash: [] as Night[] })),

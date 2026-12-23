@@ -21,7 +21,7 @@ export function Toggle({ checked, onChange, label, hint, disabled }: ToggleProps
     >
       <span className="flex flex-col">
         <span className="text-sm font-medium text-text-primary">{label}</span>
-        {hint && <span className="text-xs text-text-muted mt-0.5">{hint}</span>}
+        {hint && <span className="text-sm text-text-muted mt-0.5">{hint}</span>}
       </span>
       <span
         aria-hidden
