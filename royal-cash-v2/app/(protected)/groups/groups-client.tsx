@@ -18,6 +18,7 @@ import { getGroupInviteUrl } from '@/lib/site-url'
 import { GroupChips, rememberHomeGroup, type HomeGroupChip } from '@/components/home/group-chips'
 import { HomeActions, ParallelStart } from '@/components/home/home-actions'
 import { LiveHero } from '@/components/home/live-hero'
+import { EveningCard } from '@/components/tournament/evening-card'
 import { TournamentHero } from '@/components/home/tournament-hero'
 import {
   GroupBoard,
@@ -27,6 +28,7 @@ import {
 } from '@/components/home/group-stats'
 import { Chevron, GOLD, Reveal } from '@/components/home/home-bits'
 import { useLiveGamesWatch } from '@/hooks/use-live-games-watch'
+import type { NightGame } from '@/lib/calculations/night'
 import { greetingKey } from '@/lib/display/home'
 import type { BoardRow, NightSummary } from '@/lib/display/home-board'
 import type { LiveGameSnapshot } from '@/lib/db/home'
@@ -52,6 +54,8 @@ export type HomeData = {
       }
     | { gameId: string; kind: 'tournament'; tournament: TournamentState }
   )[]
+  /** Tonight's games, once one of several is done and the evening is not closed. */
+  evening: NightGame[] | null
   /** Every open table I can see, in any group. */
   liveIds: string[]
   liveElsewhere: { gameId: string; groupId: string; groupName: string }[]
@@ -77,7 +81,7 @@ export default function GroupsClient({
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setNow(new Date()), [])
 
-  useLiveGamesWatch(home?.liveIds ?? NO_GAMES)
+  useLiveGamesWatch(home?.liveIds ?? NO_GAMES, home?.evening ?? null)
 
   // ----- create group -----
   const [showCreate, setShowCreate] = useState(false)
@@ -273,9 +277,20 @@ export default function GroupsClient({
             </Reveal>
           ))}
 
+          {live.length === 0 && home.evening && (
+            <Reveal index={step++}>
+              <EveningCard groupId={group.id} games={home.evening} />
+            </Reveal>
+          )}
+
           {live.length === 0 ? (
             <Reveal index={step++}>
-              <HomeActions groupId={group.id} canOpen={canOpen} />
+              {/* Closing the evening comes first; another game is still a tap away. */}
+              {home.evening ? (
+                <ParallelStart groupId={group.id} kinds={missingKinds} canOpen={canOpen} />
+              ) : (
+                <HomeActions groupId={group.id} canOpen={canOpen} />
+              )}
             </Reveal>
           ) : (
             <Reveal index={step++} className="flex flex-col gap-2.5">
@@ -295,6 +310,7 @@ export default function GroupsClient({
                   />
                 ),
               )}
+              {home.evening && <EveningCard groupId={group.id} games={home.evening} />}
               <ParallelStart groupId={group.id} kinds={missingKinds} canOpen={canOpen} />
             </Reveal>
           )}

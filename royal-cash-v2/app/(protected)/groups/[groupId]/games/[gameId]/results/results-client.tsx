@@ -6,6 +6,7 @@ import { t } from '@/lib/i18n/dictionary'
 import { PageHeader } from '@/components/layout/page-header'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { BackToEvening } from '@/components/tournament/evening-card'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { generateWhatsAppSettlementText } from '@/lib/calculations/summary'
 import { finalizeGameAction, reopenGameAction } from '@/app/actions/games'
@@ -23,6 +24,8 @@ interface ResultsClientProps {
   settlements: Settlement[]
   /** Who pays whom is in the evening's summary, with the other games. */
   inEvening?: boolean
+  /** Another game of the evening is still going: nothing to settle or send yet. */
+  waiting?: boolean
 }
 
 export default function ResultsClient({
@@ -33,6 +36,7 @@ export default function ResultsClient({
   results,
   settlements,
   inEvening = false,
+  waiting = false,
 }: ResultsClientProps) {
   const router = useRouter()
   const [finalizing, setFinalizing] = useState(false)
@@ -255,7 +259,7 @@ export default function ResultsClient({
           </div>
         </section>
 
-        {!inEvening && settlements.length > 0 && (
+        {!inEvening && !waiting && settlements.length > 0 && (
           <section>
             <h2 className="text-base font-semibold text-text-primary mb-3">
               {t.results.settlements}
@@ -287,7 +291,9 @@ export default function ResultsClient({
         )}
 
         <div className="flex flex-col gap-3 mt-auto pt-4">
-          {inEvening ? (
+          {waiting ? (
+            <BackToEvening groupId={groupId} disabled={reopening} />
+          ) : inEvening ? (
             <Button
               fullWidth
               size="lg"
@@ -310,7 +316,7 @@ export default function ResultsClient({
               two different things. Sharing used to be the only route to the
               first, so anyone who did not want a WhatsApp message had no way
               to finish a table at all. */}
-          {!isFinalized && !inEvening && (
+          {!isFinalized && !inEvening && !waiting && (
             <Button
               variant="secondary"
               fullWidth
@@ -338,7 +344,7 @@ export default function ResultsClient({
               ways off this screen committed the game to history or guessed a
               destination — and a game left closed-but-unsaved used to vanish
               from the group screen entirely. */}
-          {!isFinalized && !inEvening && (
+          {!isFinalized && !inEvening && !waiting && (
             <button
               type="button"
               disabled={finalizing || reopening}

@@ -6,6 +6,7 @@ import { getGame } from '@/lib/db/games'
 import { getGroup } from '@/lib/db/groups'
 import { getPlayersByIds } from '@/lib/db/players'
 import { getTournamentState } from '@/lib/db/tournaments'
+import { getNight } from '@/lib/db/night'
 import { eveningRows, isMerged } from '@/lib/calculations/evening'
 import { loadEvening } from '@/lib/server/evening'
 import { EveningSummary, type EveningPart } from '@/components/tournament/evening-summary'
@@ -28,7 +29,7 @@ export default async function EveningPage({
   const transfers = games.flatMap((g) =>
     g.settlements.map((s) => ({ from: s.from_player_id, to: s.to_player_id, amount: s.amount })),
   )
-  const [group, players, parts, expenses] = await Promise.all([
+  const [group, players, parts, expenses, night] = await Promise.all([
     getGroup(supabase, game.group_id),
     getPlayersByIds(supabase, rows.map((r) => r.playerId)),
     Promise.all(
@@ -58,6 +59,7 @@ export default async function EveningPage({
       }),
     ),
     Promise.all(games.map((g) => getGameExpensesWithParticipants(supabase, g.game.id))),
+    getNight(supabase, game),
   ])
 
   return (
@@ -71,6 +73,7 @@ export default async function EveningPage({
       transfers={transfers}
       expenses={expenses.flatMap((e) => e.expenses)}
       players={players.map(toTourPlayer)}
+      open={night.filter((g) => g.stage !== 'closed').map((g) => g.name)}
     />
   )
 }

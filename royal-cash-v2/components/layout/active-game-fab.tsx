@@ -102,7 +102,9 @@ export function ActiveGameFab() {
 
   // It would sit on top of the button that opens the tournament.
   const onSetup = pathname.endsWith('/tournaments/new')
-  if (!current || insideCurrent || onHome || onSetup) return null
+  // These end with buttons of their own, one of them back to the open game.
+  const onResults = pathname.endsWith('/results') || pathname.endsWith('/evening')
+  if (!current || insideCurrent || onHome || onSetup || onResults) return null
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()

@@ -20,6 +20,7 @@ import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { ChevronForward } from '@/components/ui/chevron'
 import { cardClass, cash, Icon, ltr } from './bits'
+import { BackToEvening } from './evening-card'
 import { netTone, Section, Transfers, useSigned } from './result-bits'
 import { TimeCard, type Stretch } from './time-card'
 import type { TourPlayer } from './tour-player'
@@ -46,6 +47,7 @@ export function EveningSummary({
   transfers,
   expenses,
   players,
+  open: stillOpen,
 }: {
   groupId: string
   groupName: string
@@ -57,6 +59,8 @@ export function EveningSummary({
   transfers: SettlementTransfer[]
   expenses: Expense[]
   players: TourPlayer[]
+  /** Names of the evening's games that are not closed yet. */
+  open: string[]
 }) {
   const { t, locale } = useLocale()
   const router = useRouter()
@@ -69,7 +73,9 @@ export function EveningSummary({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const saved = parts.every((p) => p.saved)
+  /** Closed on this screen a moment ago: it stays, and says so. */
+  const [done, setDone] = useState(false)
+  const saved = done || parts.every((p) => p.saved)
   // An earlier game was already saved, so its own transfers may have been sent.
   const updated = parts.some((p) => p.saved)
   const [y, m, d] = date.split('-').map(Number)
@@ -123,7 +129,10 @@ export function EveningSummary({
     setError('')
     try {
       for (const p of parts) if (!p.saved) await finalizeGameAction(p.id, groupId)
-      router.push(`/groups/${groupId}`)
+      setDone(true)
+      setBusy(false)
+      window.scrollTo(0, 0)
+      router.refresh()
       return true
     } catch (err) {
       console.error('Failed to save the evening:', err)
@@ -160,6 +169,18 @@ export function EveningSummary({
             { label: t.tour.expenses, value: cash(expensesTotal(expenses), t, currency) },
           ]}
         />
+
+        {(done || stillOpen.length > 0) && (
+          <div
+            role="status"
+            className={`-my-1.5 min-h-12 px-4 rounded-xl border flex items-center gap-2 text-base font-semibold ${
+              done ? 'bg-positive/10 border-positive/30 text-positive' : 'bg-surface-elevated border-border'
+            }`}
+          >
+            <Icon name={done ? 'check' : 'clock'} className="w-[18px] h-[18px]" />
+            {done ? t.tour.eveningClosed : fill(t.tour.stillOpen, { name: stillOpen.join(', ') })}
+          </div>
+        )}
 
         {updated && !saved && (
           <div role="status" className="-my-1.5 min-h-12 px-4 rounded-xl bg-surface-elevated border border-border flex items-center gap-2 text-base font-semibold">
@@ -261,16 +282,25 @@ export function EveningSummary({
             </p>
           )}
           {saved ? (
-            <Button fullWidth size="lg" className={tall} onClick={() => void shareToGroup(text(), t.tour.evening)}>
-              {t.tour.share}
-            </Button>
+            <>
+              <Button fullWidth size="lg" className={tall} onClick={() => void shareToGroup(text(), t.tour.evening)}>
+                {t.tour.share}
+              </Button>
+              {done && (
+                <Button variant="secondary" fullWidth size="lg" className={tall} onClick={() => router.push('/groups')}>
+                  {t.tour.toHome}
+                </Button>
+              )}
+            </>
+          ) : stillOpen.length > 0 ? (
+            <BackToEvening groupId={groupId} plain />
           ) : (
             <>
               <Button fullWidth size="lg" className={tall} disabled={busy} onClick={() => void saveAndShare(text(), t.tour.evening, save)}>
-                {busy ? t.tour.saving : t.tour.saveAndShare}
+                {busy ? t.tour.saving : t.tour.closeEveningShare}
               </Button>
               <Button variant="secondary" fullWidth size="lg" className={tall} disabled={busy} onClick={() => void save()}>
-                {t.tour.saveOnly}
+                {t.tour.closeEveningOnly}
               </Button>
             </>
           )}

@@ -10,6 +10,7 @@ import {
   shouldMerge,
   type EveningGame,
 } from '@/lib/calculations/evening'
+import { nightDate } from '@/lib/calculations/night'
 import { getGameResults, getGameSettlements } from '@/lib/db/results'
 import type { Game } from '@/lib/domain/types'
 
@@ -86,6 +87,43 @@ export async function settleAfterClose(supabase: SupabaseClient, of: Evening): P
   } catch (err) {
     console.error('Failed to settle the evening:', err)
   }
+}
+
+/** Closing the evening: joins its games if that failed when the last one closed. */
+export const settleBeforeSummary = (supabase: SupabaseClient, of: Evening): Promise<void> =>
+  settleIf(supabase, of, (games) => !isMerged(games) && shouldMerge(games, of.date, Date.now()))
+
+/** The date of a game that starts at `start`: last evening's, when it is still going on. */
+export async function dateOfNight(
+  supabase: SupabaseClient,
+  game: Evening & { id?: string },
+  start: number,
+): Promise<string> {
+  const yesterday = new Date(Date.parse(`${game.date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
+  const { data, error } = await supabase
+    .from('games')
+    .select('id, kind, created_at, closed_at')
+    .eq('group_id', game.group_id)
+    .eq('date', yesterday)
+    .eq('currency', game.currency)
+  if (error) throw error
+  const rows = (data ?? []).filter((g) => g.id !== game.id)
+  const ids = rows.filter((g) => g.kind === 'tournament').map((g) => g.id as string)
+  const started = new Map<string, string | null>()
+  if (ids.length > 0) {
+    const tours = await supabase.from('tournaments').select('game_id, started_at').in('game_id', ids)
+    if (tours.error) throw tours.error
+    for (const row of tours.data ?? []) started.set(row.game_id, row.started_at)
+  }
+  return nightDate(
+    { date: game.date, start },
+    rows.flatMap((g) => {
+      const at = g.kind === 'tournament' ? started.get(g.id) : g.created_at
+      return at
+        ? [{ date: yesterday, start: Date.parse(at), closed: g.closed_at ? Date.parse(g.closed_at) : null }]
+        : []
+    }),
+  )
 }
 
 /** After a game left a joined evening: the games that stay get their transfers back. */

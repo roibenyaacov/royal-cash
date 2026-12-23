@@ -12,6 +12,7 @@ import type { TournamentEvent, TournamentState } from '@/lib/tournament/types'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
+import { BackToEvening } from './evening-card'
 import { TournamentResults } from './tournament-results'
 import type { TourPlayer } from './tour-player'
 
@@ -24,6 +25,7 @@ export function SavedTournament({
   transfers,
   finalized,
   inEvening,
+  waiting,
 }: {
   state: TournamentState
   events: TournamentEvent[]
@@ -33,6 +35,8 @@ export function SavedTournament({
   finalized: boolean
   /** Its transfers are part of the evening's summary. */
   inEvening: boolean
+  /** Another game of the evening is still going: nothing to settle or send yet. */
+  waiting: boolean
 }) {
   const { t } = useLocale()
   const router = useRouter()
@@ -71,14 +75,16 @@ export function SavedTournament({
         events={events}
         people={people}
         expenses={expenses}
-        transfers={inEvening ? null : transfers}
+        transfers={inEvening || waiting ? null : transfers}
       >
         {error && (
           <p role="alert" className="text-[15px] text-negative text-center">
             {error}
           </p>
         )}
-        {inEvening ? (
+        {waiting ? (
+          <BackToEvening groupId={groupId} disabled={busy} />
+        ) : inEvening ? (
           <Button fullWidth size="lg" className={tall} disabled={busy} onClick={() => router.push(`/groups/${groupId}/games/${gameId}/evening`)}>
             {t.tour.evening}
           </Button>

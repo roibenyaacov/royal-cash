@@ -36,7 +36,7 @@ import {
   assertGroupMember,
   authorizeActiveGameMutation,
 } from '@/lib/server/authorize-game'
-import { isMerged, loadEvening, settleAfterClose, settleAfterReopen } from '@/lib/server/evening'
+import { dateOfNight, isMerged, loadEvening, settleAfterClose, settleAfterReopen } from '@/lib/server/evening'
 import { calcPlayerBuyIns } from '@/lib/calculations/buy-ins'
 import { calcAllPlayerBalances } from '@/lib/calculations/balance'
 import { calcSettlements } from '@/lib/calculations/settlement'
@@ -102,10 +102,16 @@ export async function createGameAction(
 
   await assertGroupMember(supabase, groupId, user.id)
 
+  // Opened after midnight beside last evening's games, it is one of them.
+  const today = new Date().toISOString().split('T')[0]
+  const date = await dateOfNight(supabase, { group_id: groupId, date: today, currency }, Date.now()).catch(
+    () => today,
+  )
+
   const game = await dbCreateGame(supabase, {
     group_id: groupId,
     name: trimmedName,
-    date: new Date().toISOString().split('T')[0],
+    date,
     default_buy_in: defaultBuyIn,
     currency,
     status: 'active',

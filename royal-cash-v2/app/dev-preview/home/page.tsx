@@ -122,6 +122,7 @@ export default async function HomePreview({
         ? [{ gameId: 'preview-tour', kind: 'tournament' as const, tournament: previewTournament() }]
         : []),
     ],
+    evening: null,
     liveIds: [],
     liveElsewhere:
       elsewhere === '1'

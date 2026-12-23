@@ -5,10 +5,13 @@ import { useRouter } from 'next/navigation'
 import { useLocale } from '@/lib/i18n/locale-context'
 import { createClient } from '@/lib/supabase/client'
 import { addExpenseAction, deleteExpenseAction, finalizeGameAction, updateExpenseAction } from '@/app/actions/games'
+import { rememberHomeGroup } from '@/components/home/group-chips'
 import { closeTournamentAction } from '@/app/actions/tournaments'
 import { useGameRealtime } from '@/hooks/use-game-realtime'
 import type { Outcome } from '@/hooks/use-tournament'
+import { awaitsOthers } from '@/lib/calculations/night'
 import { getGameExpensesWithParticipants } from '@/lib/db/expenses'
+import { getNight } from '@/lib/db/night'
 import type { Expense, ExpenseParticipant } from '@/lib/domain/types'
 import { saveAndShare } from '@/lib/native/save-and-share'
 import { settleTournament, tournamentText } from '@/lib/tournament/results'
@@ -38,24 +41,27 @@ export function FinishedView({
   const { game_id: gameId, group_id: groupId, date, currency } = state
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [shares, setShares] = useState<ExpenseParticipant[]>([])
-  /** Null until known: what is saved depends on it, so the buttons wait. */
-  const [joins, setJoins] = useState<boolean | null>(null)
+  /**
+   * How it ends: on its own, as the evening's last game, or with others still
+   * going. Null until known: what is saved depends on it, so the buttons wait.
+   */
+  const [ending, setEnding] = useState<'alone' | 'last' | 'waits' | null>(null)
+  const joins = ending === 'last' || ending === 'waits'
   const [sheet, setSheet] = useState<'new' | string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   const refresh = useCallback(async () => {
     const supabase = createClient()
-    const [money, evening] = await Promise.all([
+    const [money, night] = await Promise.all([
       getGameExpensesWithParticipants(supabase, gameId),
-      supabase.from('games').select('id, status').eq('group_id', groupId).eq('date', date).eq('currency', currency),
+      getNight(supabase, { group_id: groupId, date, currency }),
     ])
-    if (evening.error) throw evening.error
     // Another phone saved it: the page moves on to the saved results.
-    if (evening.data.some((g) => g.id === gameId && g.status !== 'active')) return router.refresh()
+    if (night.some((g) => g.id === gameId && g.stage === 'closed')) return router.refresh()
     setExpenses(money.expenses)
     setShares(money.participants)
-    setJoins(evening.data.some((g) => g.id !== gameId && g.status === 'closed'))
+    setEnding(awaitsOthers(night, gameId) ? 'waits' : night.some((g) => g.id !== gameId) ? 'last' : 'alone')
   }, [gameId, groupId, date, currency, router])
   const poll = useCallback(() => {
     refresh().catch((err) => console.error('Failed to read the expenses:', err))
@@ -89,7 +95,12 @@ export function FinishedView({
     setError('')
     try {
       await closeTournamentAction(gameId)
-      if (joins) {
+      if (ending === 'waits') {
+        rememberHomeGroup(groupId)
+        router.push('/groups')
+        return true
+      }
+      if (ending === 'last') {
         router.replace(`/groups/${groupId}/games/${gameId}/evening`)
         return true
       }
@@ -104,7 +115,7 @@ export function FinishedView({
     }
   }
 
-  const waiting = busy || joins == null || errors.length > 0
+  const waiting = busy || ending == null || errors.length > 0
   const tall = 'min-h-14 rounded-xl'
   return (
     <>
@@ -114,7 +125,7 @@ export function FinishedView({
         events={events}
         people={people}
         expenses={expenses}
-        transfers={joins ? null : transfers}
+        transfers={joins || ending == null ? null : transfers}
         onExpense={busy ? undefined : setSheet}
         onAddExpense={busy ? undefined : () => setSheet('new')}
       >
@@ -125,7 +136,7 @@ export function FinishedView({
         )}
         {joins ? (
           <Button fullWidth size="lg" className={tall} disabled={waiting} onClick={() => void save()}>
-            {busy ? t.tour.saving : t.tour.toEvening}
+            {busy ? t.tour.saving : ending === 'waits' ? t.tour.closeTournament : t.tour.toEvening}
           </Button>
         ) : (
           <>

@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { getGroups } from '@/lib/db/groups'
 import { getMyLiveGames, getTournamentState } from '@/lib/db/tournaments'
+import { getEveningToClose } from '@/lib/db/night'
 import { getProfile } from '@/lib/db/profile'
 import { getGroupPlayers, getPlayersByIds } from '@/lib/db/players'
 import {
@@ -62,9 +63,10 @@ export default async function GroupsPage() {
     (g, i) => g.group_id !== group.id && live.findIndex((o) => o.group_id === g.group_id) === i,
   )
 
-  const [players, nights, liveDetails] = await Promise.all([
+  const [players, nights, evening, liveDetails] = await Promise.all([
     getGroupPlayers(supabase, group.id).catch(() => [] as Player[]),
     getGroupNights(supabase, group.id).catch(() => ({ recent: [] as Night[], cash: [] as Night[] })),
+    getEveningToClose(supabase, group.id, new Date().getTime()).catch(() => null),
     Promise.all(
       liveHere.map(async (g) => {
         if (g.kind === 'tournament') {
@@ -113,6 +115,7 @@ export default async function GroupsPage() {
     players: players.map(toHomePlayer),
     extraPlayers: others.map(toHomePlayer),
     live: liveDetails.filter((g) => g != null),
+    evening,
     liveIds: live.map((g) => g.id),
     liveElsewhere: liveElsewhere.map((g) => ({
       gameId: g.id,

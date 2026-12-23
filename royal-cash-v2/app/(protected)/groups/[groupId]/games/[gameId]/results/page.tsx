@@ -5,6 +5,8 @@ import { getPlayersByIds } from '@/lib/db/players'
 import { getGameResults, getGameSettlements } from '@/lib/db/results'
 import { getGameExpensesWithParticipants } from '@/lib/db/expenses'
 import { getTournamentEvents } from '@/lib/db/tournaments'
+import { awaitsOthers } from '@/lib/calculations/night'
+import { getNight } from '@/lib/db/night'
 import { isMerged } from '@/lib/calculations/evening'
 import { loadEvening } from '@/lib/server/evening'
 import { loadTournament } from '@/lib/server/tournament-page'
@@ -42,6 +44,12 @@ export default async function ResultsPage({
     redirect(`/groups/${groupId}/games/${gameId}/evening`)
   }
 
+  // The others are not closed yet: who pays whom waits for the whole evening.
+  const waiting =
+    game.status === 'closed' &&
+    !game.finalized_at &&
+    awaitsOthers(await getNight(supabase, game).catch(() => []), gameId)
+
   if (game.kind === 'tournament') {
     const [{ state, players }, events, { expenses }] = await Promise.all([
       loadTournament(supabase, game.group_id, gameId),
@@ -57,6 +65,7 @@ export default async function ResultsPage({
         transfers={settlements.map((s) => ({ from: s.from_player_id, to: s.to_player_id, amount: s.amount }))}
         finalized={!!game.finalized_at}
         inEvening={inEvening}
+        waiting={waiting}
       />
     )
   }
@@ -89,6 +98,7 @@ export default async function ResultsPage({
       results={results}
       settlements={settlements}
       inEvening={inEvening}
+        waiting={waiting}
     />
   )
 }

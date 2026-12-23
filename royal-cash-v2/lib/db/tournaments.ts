@@ -206,7 +206,7 @@ export type TournamentStatus = { state: TournamentPhase; scheduledAt: string | n
 /** Where each of these games' tournaments stands. Asks nothing when none is one. */
 export async function getTournamentStatuses(
   supabase: SupabaseClient,
-  games: Game[],
+  games: Pick<Game, 'id' | 'kind'>[],
 ): Promise<Map<string, TournamentStatus>> {
   const ids = games.filter((g) => g.kind === 'tournament').map((g) => g.id)
   if (ids.length === 0) return new Map()

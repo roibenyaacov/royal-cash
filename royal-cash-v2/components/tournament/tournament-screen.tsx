@@ -21,6 +21,7 @@ import { HeaderIconButton } from '@/components/ui/header-icon-button'
 import { AddPlayerSheet } from './add-player-sheet'
 import { blindsOf, cardClass, cash, errorText, Icon, StepperRow, type IconName } from './bits'
 import { BigClock, useWindowSize } from './big-clock'
+import { joinNightAction } from '@/app/actions/tournaments'
 import { BustSheet, WinnerSheet } from './bust-sheet'
 import { EndSheet } from './end-sheet'
 import { FinishedView } from './finished-view'
@@ -399,7 +400,10 @@ export function TournamentScreen({
           scheduled={!!waitingFor}
           groupId={groupId}
           busy={busy}
-          onStart={() => turn('start')}
+          onStart={async () => {
+            const started = await turn('start')
+            if (started) joinNightAction(state.game_id).catch(() => {})
+          }}
           onNotice={setNotice}
         />
       )}

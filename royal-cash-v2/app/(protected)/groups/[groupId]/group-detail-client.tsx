@@ -16,6 +16,9 @@ import { GroupSettingsSheet } from '@/components/groups/group-settings-sheet'
 import { PlayerSheet } from '@/components/groups/player-sheet'
 import { PlayerAvatar } from '@/components/games/player-avatar'
 import { CashIcon, GOLD, TrophyIcon } from '@/components/home/home-bits'
+import { EveningCard } from '@/components/tournament/evening-card'
+import { eveningsToClose } from '@/lib/calculations/night'
+import { toNightGames } from '@/lib/db/night'
 import { WinPodium } from '@/components/groups/win-podium'
 import { Loading } from '@/components/ui/loading'
 import { createPlayerAction } from '@/app/actions/players'
@@ -111,8 +114,10 @@ export default function GroupDetailClient({
   // in whenever a game is reopened and then re-closed without tapping
   // share-and-save, which is easy to do by accident. They get their own
   // section so they are impossible to miss and one tap from being saved.
+  const openNights = eveningsToClose(toNightGames(initialGames, new Map(Object.entries(tournaments))))
+  const inOpenNight = new Set(openNights.flat().map((g) => g.id))
   const unsavedGames = initialGames.filter(
-    (g) => g.status === 'closed' && !g.finalized_at,
+    (g) => g.status === 'closed' && !g.finalized_at && !inOpenNight.has(g.id),
   )
   const historyGames = initialGames.filter((g) => g.status === 'closed' && g.finalized_at)
   // A joined evening is one row, where its latest game would have been.
@@ -243,6 +248,15 @@ export default function GroupDetailClient({
             </IosListGroup>
           </section>
         )}
+
+        {openNights.map((night) => (
+          <section key={night[0].id}>
+            <p className="text-xs font-semibold text-text-muted mb-3 uppercase tracking-wider">
+              {t.tour.eveningNow}
+            </p>
+            <EveningCard groupId={groupId} games={night} />
+          </section>
+        ))}
 
         {unsavedGames.length > 0 && (
           <section>
