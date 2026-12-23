@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { BottomNav } from '@/components/layout/bottom-nav'
 import { PageHeader } from '@/components/layout/page-header'
+import { PreflopInfo } from '@/components/tools/preflop-info'
 import { PreflopLocked } from '@/components/tools/preflop-locked'
 import { PreflopTable } from '@/components/tools/preflop-table'
 import { he } from '@/lib/i18n/he'
@@ -16,7 +17,7 @@ export default async function PreflopPreview({
   const { locked } = await searchParams
   return (
     <div className="flex flex-col min-h-dvh pb-[68px]">
-      <PageHeader title={he.tools.preflop} />
+      <PageHeader title={he.tools.preflop} action={<PreflopInfo />} />
       <main className="flex-1 px-4 py-3">
         {locked ? <PreflopLocked href="/groups" /> : <PreflopTable />}
       </main>

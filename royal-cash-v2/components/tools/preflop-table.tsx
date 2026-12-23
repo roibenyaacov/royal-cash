@@ -52,8 +52,20 @@ export function PreflopTable() {
     fold: t.tools.fold,
   }
 
-  function pickSeat(next: Seat) {
+  function tapSeat(next: Seat) {
     void impact('light')
+    // Your own seat again: get up, to sit anywhere else.
+    if (next === seat) {
+      setSeat(null)
+      setRaised(false)
+      setRaiser(null)
+      return
+    }
+    // Someone raised: a seat before you is the one who did.
+    if (raised && before.includes(next)) {
+      setRaiser(next)
+      return
+    }
     const stillBefore = raiser !== null && seatsBefore(next).includes(raiser)
     setSeat(next)
     if (!stillBefore) setRaiser(null)
@@ -99,13 +111,15 @@ export function PreflopTable() {
               : didRaise
                 ? 'bg-[#14532d] border-positive text-text-primary'
                 : before.includes(s)
-                  ? 'bg-[#151515] border-[#37322a] text-[#8f8f94]'
+                  ? raised && !raiser
+                    ? 'bg-surface border-positive text-text-primary'
+                    : 'bg-[#151515] border-[#37322a] text-[#8f8f94]'
                   : 'bg-surface border-[#9a7c3a] text-text-primary'
           return (
             <button
               key={s}
               type="button"
-              onClick={() => pickSeat(s)}
+              onClick={() => tapSeat(s)}
               aria-pressed={s === seat}
               aria-label={
                 didRaise
@@ -173,12 +187,11 @@ export function PreflopTable() {
 
       {seat && (
         <div className="mt-3 flex flex-col gap-2.5">
-          {before.length > 0 && (
+          {before.length > 0 && seat !== 'BB' && (
             <div className="grid grid-cols-[1fr_84px_84px] items-center gap-2">
               <span className="text-base font-bold text-text-primary">{t.tools.preflopRaised}</span>
               <Choice
                 on={!raised}
-                disabled={seat === 'BB'}
                 onClick={() => {
                   setRaised(false)
                   setRaiser(null)
@@ -192,26 +205,6 @@ export function PreflopTable() {
             </div>
           )}
 
-          {raised && (
-            <div dir="ltr" className="grid grid-cols-4 gap-1.5">
-              {before.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  aria-pressed={s === raiser}
-                  onClick={() => setRaiser(s)}
-                  className={`min-h-[44px] rounded-[var(--radius-button)] border text-[15px] font-bold transition-colors ${
-                    s === raiser
-                      ? 'border-positive bg-[#14532d] text-text-primary'
-                      : 'border-border bg-surface-elevated text-text-primary'
-                  }`}
-                >
-                  {SEAT_LABELS[s]}
-                </button>
-              ))}
-            </div>
-          )}
-
           <div dir="ltr" className="grid grid-cols-7 gap-1.5">
             {RANK_LABELS.map((r) => (
               <Choice key={r} on={ranks.includes(r)} onClick={() => pickRank(r)}>
@@ -220,35 +213,22 @@ export function PreflopTable() {
             ))}
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <Choice on={suited === true} disabled={isPair} onClick={() => setSuitedPick(true)}>
-              {t.tools.preflopSuited} <span dir="ltr">♠♠</span>
-            </Choice>
-            <Choice on={suited === false} disabled={isPair} onClick={() => setSuitedPick(false)}>
-              {t.tools.preflopOffsuit}{' '}
-              <span dir="ltr">
-                ♠<span className={suited === false ? 'text-[#a11212]' : 'text-red-400'}>♥</span>
-              </span>
-            </Choice>
-          </div>
-
-          <p className="text-center text-sm text-text-secondary">
-            {fill(t.tools.preflopAssumes, { size: (raised ? raiser : seat) === 'SB' ? '3' : '2.5' })}
-          </p>
+          {/* A pair is always two different suits, so there is nothing to ask. */}
+          {ranks.length === 2 && !isPair && (
+            <div className="grid grid-cols-2 gap-2">
+              <Choice on={suited === true} onClick={() => setSuitedPick(true)}>
+                {t.tools.preflopSuited} <span dir="ltr">♠♠</span>
+              </Choice>
+              <Choice on={suited === false} onClick={() => setSuitedPick(false)}>
+                {t.tools.preflopOffsuit}{' '}
+                <span dir="ltr">
+                  ♠<span className={suited === false ? 'text-[#a11212]' : 'text-red-400'}>♥</span>
+                </span>
+              </Choice>
+            </div>
+          )}
         </div>
       )}
-
-      <p className="mt-3 text-center text-sm text-text-secondary">
-        {t.tools.preflopStudy} {t.tools.preflopSource}{' '}
-        <a
-          href="https://gtomax.ai/free-poker-rta-charts/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline"
-        >
-          GTO MAX
-        </a>
-      </p>
     </div>
   )
 }
@@ -271,12 +251,10 @@ function PlayingCard({ rank, suit }: { rank?: string; suit: '♠' | '♥' | null
 
 function Choice({
   on,
-  disabled,
   onClick,
   children,
 }: {
   on: boolean
-  disabled?: boolean
   onClick: () => void
   children: ReactNode
 }) {
@@ -284,9 +262,8 @@ function Choice({
     <button
       type="button"
       aria-pressed={on}
-      disabled={disabled}
       onClick={onClick}
-      className={`min-h-[44px] rounded-[var(--radius-button)] border px-1 text-base font-bold transition-colors disabled:opacity-40 ${
+      className={`min-h-[44px] rounded-[var(--radius-button)] border px-1 text-base font-bold transition-colors ${
         on ? 'border-accent bg-accent text-black' : 'border-border bg-surface-elevated text-text-primary'
       }`}
     >
