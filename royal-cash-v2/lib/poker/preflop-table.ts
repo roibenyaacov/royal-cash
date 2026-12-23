@@ -18,6 +18,15 @@ export const SEAT_LABELS: Record<Seat, string> = {
 
 export type TableAction = 'raise' | 'call' | 'fold'
 
+export const ACTION_COLOR: Record<TableAction, string> = {
+  raise: 'var(--color-positive)',
+  call: '#60a5fa',
+  fold: 'var(--color-negative)',
+}
+
+/** How a rank is written on a card. */
+export const rankFace = (rank: string) => (rank === 'T' ? '10' : rank)
+
 export type Advice = {
   action: TableAction
   /** Set when the charts disagree: `action` is only where they lean. */

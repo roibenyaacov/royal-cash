@@ -4,10 +4,17 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocale } from '@/lib/i18n/locale-context'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { Toggle } from '@/components/ui/toggle'
 import { HeaderIconButton } from '@/components/ui/header-icon-button'
 
-/** What the answers assume, and the link GTO MAX asks for in return for its charts. */
-export function PreflopInfo() {
+/** The switch to the full chart, what the answers assume, and the link GTO MAX asks for in return for its charts. */
+export function PreflopInfo({
+  chart,
+  onChart,
+}: {
+  chart: boolean
+  onChart: (on: boolean) => void
+}) {
   const { t } = useLocale()
   const [open, setOpen] = useState(false)
 
@@ -31,6 +38,8 @@ export function PreflopInfo() {
         createPortal(
           <BottomSheet open onClose={() => setOpen(false)} title={t.tools.preflopAbout}>
             <div className="flex flex-col gap-3 text-base text-text-secondary">
+              <Toggle checked={chart} onChange={onChart} label={t.tools.preflopShowChart} />
+              {chart && <p>{t.tools.preflopChartHint}</p>}
               <p>{t.tools.preflopAssumes}</p>
               <p>{t.tools.preflopCloseMeans}</p>
               <p>{t.tools.preflopStudy}</p>

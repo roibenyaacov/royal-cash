@@ -45,7 +45,8 @@ describe('preflop ranges', () => {
 describe('preflopAdvice', () => {
   it('tells suited from offsuit', () => {
     expect(preflopAdvice('CO', null, 'A5s')).toEqual({ action: 'raise' })
-    expect(preflopAdvice('CO', null, 'A5o')).toEqual({ action: 'fold', orElse: 'raise' })
+    expect(preflopAdvice('CO', null, 'A5o')).toEqual({ action: 'fold' })
+    expect(preflopAdvice('CO', null, 'A7o')).toEqual({ action: 'fold', orElse: 'raise' })
   })
 
   it('changes when someone raised', () => {

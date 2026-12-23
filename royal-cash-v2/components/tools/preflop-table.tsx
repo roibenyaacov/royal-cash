@@ -4,12 +4,15 @@ import { useState, type ReactNode } from 'react'
 import { fill } from '@/lib/i18n/fill'
 import { useLocale } from '@/lib/i18n/locale-context'
 import { impact } from '@/lib/native/feedback'
+import { PreflopChart } from '@/components/tools/preflop-chart'
 import { RANK_LABELS } from '@/lib/poker/preflop-data'
 import {
+  ACTION_COLOR,
   SEATS,
   SEAT_LABELS,
   handKey,
   preflopAdvice,
+  rankFace,
   seatsBefore,
   type Seat,
   type TableAction,
@@ -27,15 +30,8 @@ const SPOTS: Record<Seat, [number, number]> = {
   BB: [14, 22],
 }
 
-const COLOR: Record<TableAction, string> = {
-  raise: 'var(--color-positive)',
-  call: '#60a5fa',
-  fold: 'var(--color-negative)',
-}
-
-const face = (rank: string) => (rank === 'T' ? '10' : rank)
-
-export function PreflopTable() {
+/** `chart` shows the full 13×13 chart in place of the rank and suit buttons. */
+export function PreflopTable({ chart }: { chart: boolean }) {
   const { t } = useLocale()
   const [seat, setSeat] = useState<Seat | null>(null)
   const [raised, setRaised] = useState(false)
@@ -82,17 +78,17 @@ export function PreflopTable() {
     }
   }
 
-  const ready =
-    seat !== null && (!raised || raiser !== null) && ranks.length === 2 && suited !== null
-  const advice = ready
-    ? preflopAdvice(seat, raised ? raiser : null, handKey(ranks[0], ranks[1], suited))
-    : null
+  const hand = ranks.length === 2 && suited !== null ? handKey(ranks[0], ranks[1], suited) : null
+  const knowsRaiser = !raised || raiser !== null
+  const advice = seat && hand && knowsRaiser ? preflopAdvice(seat, raiser, hand) : null
   const prompt = !seat
     ? t.tools.preflopPickSeat
     : raised && !raiser
       ? t.tools.preflopWhoRaised
       : ranks.length < 2
-        ? t.tools.preflopPickCards
+        ? chart
+          ? t.tools.preflopPickHand
+          : t.tools.preflopPickCards
         : t.tools.preflopSuitedQuestion
 
   return (
@@ -165,8 +161,8 @@ export function PreflopTable() {
                 }`}
                 style={
                   advice.orElse
-                    ? { borderColor: COLOR[advice.action], color: COLOR[advice.action] }
-                    : { borderColor: COLOR[advice.action], background: COLOR[advice.action] }
+                    ? { borderColor: ACTION_COLOR[advice.action], color: ACTION_COLOR[advice.action] }
+                    : { borderColor: ACTION_COLOR[advice.action], background: ACTION_COLOR[advice.action] }
                 }
               >
                 {actionName[advice.action]}
@@ -205,27 +201,42 @@ export function PreflopTable() {
             </div>
           )}
 
-          <div dir="ltr" className="grid grid-cols-7 gap-1.5">
-            {RANK_LABELS.map((r) => (
-              <Choice key={r} on={ranks.includes(r)} onClick={() => pickRank(r)}>
-                {face(r)}
-              </Choice>
-            ))}
-          </div>
+          {chart ? (
+            <PreflopChart
+              seat={seat}
+              raiser={raiser}
+              ready={knowsRaiser}
+              hand={hand}
+              onPick={(high, low, isSuited) => {
+                setRanks([high, low])
+                setSuitedPick(isSuited)
+              }}
+            />
+          ) : (
+            <>
+              <div dir="ltr" className="grid grid-cols-7 gap-1.5">
+                {RANK_LABELS.map((r) => (
+                  <Choice key={r} on={ranks.includes(r)} onClick={() => pickRank(r)}>
+                    {rankFace(r)}
+                  </Choice>
+                ))}
+              </div>
 
-          {/* A pair is always two different suits, so there is nothing to ask. */}
-          {ranks.length === 2 && !isPair && (
-            <div className="grid grid-cols-2 gap-2">
-              <Choice on={suited === true} onClick={() => setSuitedPick(true)}>
-                {t.tools.preflopSuited} <span dir="ltr">♠♠</span>
-              </Choice>
-              <Choice on={suited === false} onClick={() => setSuitedPick(false)}>
-                {t.tools.preflopOffsuit}{' '}
-                <span dir="ltr">
-                  ♠<span className={suited === false ? 'text-[#a11212]' : 'text-red-400'}>♥</span>
-                </span>
-              </Choice>
-            </div>
+              {/* A pair is always two different suits, so there is nothing to ask. */}
+              {ranks.length === 2 && !isPair && (
+                <div className="grid grid-cols-2 gap-2">
+                  <Choice on={suited === true} onClick={() => setSuitedPick(true)}>
+                    {t.tools.preflopSuited} <span dir="ltr">♠♠</span>
+                  </Choice>
+                  <Choice on={suited === false} onClick={() => setSuitedPick(false)}>
+                    {t.tools.preflopOffsuit}{' '}
+                    <span dir="ltr">
+                      ♠<span className={suited === false ? 'text-[#a11212]' : 'text-red-400'}>♥</span>
+                    </span>
+                  </Choice>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
@@ -243,7 +254,7 @@ function PlayingCard({ rank, suit }: { rank?: string; suit: '♠' | '♥' | null
         suit === '♥' ? 'text-[#c22727]' : 'text-[#141414]'
       }`}
     >
-      {face(rank)}
+      {rankFace(rank)}
       {suit && <span className="text-xl leading-none">{suit}</span>}
     </span>
   )
