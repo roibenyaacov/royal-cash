@@ -124,7 +124,7 @@ export function LobbyView({
         >
           <Icon name="tv" className="w-6 h-6 text-accent" />
           <span className="flex-1 text-start">{t.tour.tv.show}</span>
-          <ChevronForward className="text-text-secondary" />
+          <ChevronForward className="text-text-secondary ltr:scale-x-[-1]" />
         </button>
       )}
 

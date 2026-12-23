@@ -26,7 +26,7 @@ import { archiveGroupAction } from '@/app/actions/groups'
 import { getGroupInviteUrl } from '@/lib/site-url'
 import { formatHour } from '@/lib/tournament/clock'
 import { dayMonth, weekday } from '@/lib/tournament/setup'
-import type { Locale } from '@/lib/i18n/types'
+import { dateTag, type Locale } from '@/lib/i18n/types'
 import type { TournamentOutcome, TournamentStatus } from '@/lib/db/tournaments'
 import type {
   Player,
@@ -36,9 +36,6 @@ import type {
   GroupWinRecord,
   Currency,
 } from '@/lib/domain/types'
-
-/** Day before month in both languages, as everywhere in the app. */
-const dateTag = (locale: Locale) => (locale === 'en' ? 'en-GB' : 'he-IL')
 
 /** `games.date` is a UTC day, whatever the viewer's time zone. */
 function formatGameDate(iso: string, locale: Locale): string {

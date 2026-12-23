@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { MoneyInput } from '@/components/ui/money-input'
 import { Input } from '@/components/ui/input'
@@ -80,6 +80,7 @@ export function ExpenseSheet({
   onDelete,
   error: externalError,
 }: ExpenseSheetProps) {
+  const { t } = useLocale()
   // The form holds its own draft state seeded from `editing`. Remounting it
   // on a `key` change is what resets that state when the sheet switches
   // between adding and editing a particular expense — cheaper and less
@@ -129,6 +130,7 @@ function ExpenseForm({
   onDelete,
   externalError,
 }: ExpenseFormProps) {
+  const { t } = useLocale()
   // Anyone referenced by the expense being edited has to stay selectable
   // even if they are no longer among the table's visible players.
   const formPlayers = useMemo(() => {

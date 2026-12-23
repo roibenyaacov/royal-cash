@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { MoneyInput } from '@/components/ui/money-input'
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,7 @@ type Props = {
 }
 
 export function PlayerManageSheet({ open, onClose, player, ...rest }: Props) {
+  const { t } = useLocale()
   return (
     <BottomSheet open={open} onClose={onClose} title={t.game.manageTitle}>
       {/* BottomSheet unmounts its children when closed, so keying on the player
@@ -53,6 +54,7 @@ function ManageContent({
   onSetCashOut,
   onClearCashOut,
 }: ContentProps) {
+  const { t } = useLocale()
   const symbol = t.currency[currency]
   const [buyInAmount, setBuyInAmount] = useState(String(defaultBuyIn))
   const [cashOutInput, setCashOutInput] = useState(

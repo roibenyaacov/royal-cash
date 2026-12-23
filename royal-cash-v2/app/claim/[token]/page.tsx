@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Loading } from '@/components/ui/loading'
@@ -29,6 +29,7 @@ export default function ClaimPlayerPage({
 }: {
   params: Promise<{ token: string }>
 }) {
+  const { t } = useLocale()
   const router = useRouter()
   const searchParams = useSearchParams()
   const { user, loading: authLoading, signInWithGoogle, signInWithApple } = useAuth()
@@ -87,7 +88,7 @@ export default function ClaimPlayerPage({
     }
 
     checkToken()
-  }, [token])
+  }, [token, t])
 
   const executeClaim = useCallback(async () => {
     if (!token) return
@@ -111,7 +112,7 @@ export default function ClaimPlayerPage({
       setState('success')
       setGroupId(data.group_id)
     }
-  }, [token])
+  }, [token, t])
 
   useEffect(() => {
     if (state !== 'ready' || !user || !token || autoClaimAttempted.current) return

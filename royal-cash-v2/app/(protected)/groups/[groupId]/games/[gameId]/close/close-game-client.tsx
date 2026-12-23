@@ -2,7 +2,6 @@
 
 import { useState, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { t } from '@/lib/i18n/dictionary'
 import { PageHeader } from '@/components/layout/page-header'
 import { Card } from '@/components/ui/card'
 import { MoneyInput } from '@/components/ui/money-input'
@@ -65,8 +64,8 @@ export default function CloseGameClient({
   initialExpenses,
   initialExpenseParticipants,
 }: CloseGameClientProps) {
+  const { t, dir } = useLocale()
   const router = useRouter()
-  const { dir } = useLocale()
   const [saving, setSaving] = useState(false)
   const [showExpenseList, setShowExpenseList] = useState(false)
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null)

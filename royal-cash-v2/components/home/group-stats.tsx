@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { dateTag } from '@/lib/i18n/types'
 import { useLocale } from '@/lib/i18n/locale-context'
 import { PlayerAvatar } from '@/components/games/player-avatar'
 import type { BoardRow, NightSummary } from '@/lib/display/home-board'
@@ -122,7 +123,7 @@ export function RecentNights({
   currency: Currency
   groupId: string
 }) {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
   const symbol = t.currency[currency] ?? '₪'
   if (nights.length === 0) return null
   return (
@@ -131,7 +132,7 @@ export function RecentNights({
       <div className="-mx-4 px-4 flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory">
         {nights.map((n) => {
           const w = n.winnerId ? players.get(n.winnerId) : undefined
-          const date = new Date(`${n.date}T12:00:00`).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' })
+          const date = new Date(`${n.date}T12:00:00`).toLocaleDateString(dateTag(locale), { day: '2-digit', month: '2-digit' })
           return (
             <Link
               key={n.gameId}

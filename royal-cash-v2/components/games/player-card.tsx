@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { Card } from '@/components/ui/card'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import type { BuyIn, CashOut, Currency } from '@/lib/domain/types'
 
 type PlayerCardProps = {
@@ -26,6 +26,7 @@ export function PlayerCard({
   onRemoveDefault,
   onSetCount,
 }: PlayerCardProps) {
+  const { t } = useLocale()
   const symbol = t.currency[currency]
   const totalBuyIn = buyIns.reduce((s, b) => s + b.amount, 0)
   const defaultCount = buyIns.filter((b) => b.amount === defaultBuyIn).length

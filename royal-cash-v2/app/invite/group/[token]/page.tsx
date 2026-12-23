@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Loading } from '@/components/ui/loading'
@@ -63,6 +63,7 @@ export default function GroupInvitePage({
 }: {
   params: Promise<{ token: string }>
 }) {
+  const { t } = useLocale()
   const router = useRouter()
   const searchParams = useSearchParams()
   const { user, loading: authLoading, signInWithGoogle, signInWithApple } = useAuth()
@@ -120,7 +121,7 @@ export default function GroupInvitePage({
     return () => {
       cancelled = true
     }
-  }, [token])
+  }, [token, t])
 
   const finish = useCallback(
     (id: string) => {
@@ -159,7 +160,7 @@ export default function GroupInvitePage({
     }
 
     finish(result.groupId)
-  }, [token, router, finish])
+  }, [token, router, finish, t])
 
   const pickPlayer = async (playerId: string) => {
     if (picking) return

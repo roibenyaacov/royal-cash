@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useTransition, useRef, useEffect, useMemo } from 'react'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { RANKS, SUITS, cardRank, cardSuit, makeCard } from '@/lib/poker/evaluator'
 import { runSimulation, type GameType, type RunOuts, type SimResult } from '@/lib/poker/simulation'
@@ -208,6 +208,7 @@ function CardGrid({
 // ─── Results glass panel ──────────────────────────────────────────────────────
 
 function ResultsPanel({ result, runOuts }: { result: SimResult; runOuts: RunOuts }) {
+  const { t } = useLocale()
   const pct = (n: number) => (n * 100).toFixed(1)
   const multi = runOuts > 1
 
@@ -263,6 +264,7 @@ function emptyVillainRow(holeSize: number): (number | null)[] {
 }
 
 export function OddsCalculator() {
+  const { t } = useLocale()
   const [gameType, setGameType] = useState<GameType>('holdem')
   const [runOuts, setRunOuts] = useState<RunOuts>(1)
 

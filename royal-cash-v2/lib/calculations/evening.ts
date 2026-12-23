@@ -1,12 +1,14 @@
 import type { Currency, Expense, Game, GameResult, Settlement } from '@/lib/domain/types'
 import { dealNote, placeRows, prizeLines } from '@/lib/tournament/results'
+import type { Locale } from '@/lib/i18n/types'
 import type { TournamentState } from '@/lib/tournament/types'
 import { calcSettlements, type SettlementTransfer } from './settlement'
 import {
   currencySymbol,
-  rtlMessage,
-  rtlName,
-  SHARE_FOOTER,
+  markedName,
+  shareAmount,
+  shareFooter,
+  shareMessage,
   transferLines,
 } from './summary'
 
@@ -133,7 +135,8 @@ export function shouldMerge(games: EveningGame[], date: string, now: number): bo
 }
 
 const LRM = '\u200E'
-const signed = (n: number, symbol: string) => `${LRM}${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(n)}${symbol}`
+const signed = (n: number, symbol: string, locale: Locale) =>
+  `${LRM}${n > 0 ? '+' : n < 0 ? '-' : ''}${shareAmount(Math.abs(n), symbol, locale)}`
 
 export function eveningText({
   groupName,
@@ -144,6 +147,7 @@ export function eveningText({
   rows,
   transfers,
   names,
+  locale = 'he',
 }: {
   groupName: string
   /** Already in words: "חמישי 24/12". */
@@ -155,26 +159,31 @@ export function eveningText({
   rows: EveningRow[]
   transfers: SettlementTransfer[]
   names: Map<string, string>
+  locale?: Locale
 }): string {
+  const en = locale === 'en'
   const symbol = currencySymbol(currency)
   const cash = rows.filter((r) => r.cash != null).sort((a, b) => b.cash! - a.cash!)
-  return rtlMessage([
-    updated ? 'סיכום ערב מעודכן – Royal Cash' : 'סיכום ערב – Royal Cash',
-    `${rtlName(groupName)} · ${date}`,
+  const title = en
+    ? updated ? 'Updated evening summary' : 'Evening summary'
+    : updated ? 'סיכום ערב מעודכן' : 'סיכום ערב'
+  return shareMessage([
+    `${title} – Royal Cash`,
+    `${markedName(groupName, locale)} · ${date}`,
     ...tournaments.flatMap((s) => [
       '',
       // Named only when there is more than one to tell apart.
-      `🏆 ${tournaments.length > 1 ? rtlName(s.name) : 'טורניר'}${dealNote(s)}`,
-      ...prizeLines(placeRows(s), names, symbol),
+      `🏆 ${tournaments.length > 1 ? markedName(s.name, locale) : en ? 'Tournament' : 'טורניר'}${dealNote(s, locale)}`,
+      ...prizeLines(placeRows(s), names, symbol, locale),
     ]),
     ...(cash.length
-      ? ['', '♠️ קאש', ...cash.map((r) => `${rtlName(names.get(r.playerId) ?? '')} ${signed(r.cash!, symbol)}`)]
+      ? ['', en ? '♠️ Cash' : '♠️ קאש', ...cash.map((r) => `${markedName(names.get(r.playerId) ?? '', locale)} ${signed(r.cash!, symbol, locale)}`)]
       : []),
     '',
-    '💸 העברות',
-    ...transferLines(transfers, names, symbol),
-    ...SHARE_FOOTER,
-  ])
+    en ? '💸 Transfers' : '💸 העברות',
+    ...transferLines(transfers, names, symbol, locale),
+    ...shareFooter(locale),
+  ], locale)
 }
 
 export const expensesTotal = (expenses: Pick<Expense, 'amount'>[]) =>

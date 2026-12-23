@@ -8,8 +8,8 @@ import {
   useTransition,
 } from 'react'
 import { useRouter } from 'next/navigation'
-import { t } from '@/lib/i18n/dictionary'
 import { useLocale } from '@/lib/i18n/locale-context'
+import type { TranslationDict } from '@/lib/i18n/types'
 import { ChevronForward } from '@/components/ui/chevron'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
@@ -279,7 +279,7 @@ function applyOrder(players: Player[], orderedIds: string[]): Player[] {
   return [...arranged, ...rest]
 }
 
-function getBuyInErrorMessage(err: unknown): string | null {
+function getBuyInErrorMessage(err: unknown, t: TranslationDict): string | null {
   if (
     err instanceof Error &&
     err.message === 'cannot_remove_player_with_expenses'
@@ -296,7 +296,7 @@ function getBuyInErrorMessage(err: unknown): string | null {
  * "apply the migration", not "try again" — everything else collapses into
  * the generic retry message.
  */
-function getExpenseErrorMessage(err: unknown, fallback: string): string {
+function getExpenseErrorMessage(err: unknown, fallback: string, t: TranslationDict): string {
   if (
     err instanceof Error &&
     err.message === 'expense_edit_needs_migration'
@@ -321,6 +321,7 @@ export default function ActiveGameClient({
   currentUserId,
   currentUserPlayerId,
 }: ActiveGameClientProps) {
+  const { t, dir } = useLocale()
   const router = useRouter()
   const [game, setGame] = useState<Game>(initialGame)
   const [serverState, setServerState] = useState<ServerState>({
@@ -341,7 +342,6 @@ export default function ActiveGameClient({
   // hand the close screen a pot that is still missing the last buy-ins.
   const [mutating, startTransition] = useTransition()
 
-  const { dir } = useLocale()
   const [showExpense, setShowExpense] = useState(false)
   const [showExpenseList, setShowExpenseList] = useState(false)
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null)
@@ -534,7 +534,7 @@ export default function ActiveGameClient({
           events: prependUnique(prev.events, event),
         }))
       } catch (err) {
-        const msg = getBuyInErrorMessage(err)
+        const msg = getBuyInErrorMessage(err, t)
         if (msg) setBuyInError(msg)
         else console.error('Failed to add buy-in:', err)
         void fetchData()
@@ -614,7 +614,7 @@ export default function ActiveGameClient({
           }
         })
       } catch (err) {
-        const msg = getBuyInErrorMessage(err)
+        const msg = getBuyInErrorMessage(err, t)
         if (msg) setBuyInError(msg)
         else console.error('Failed to remove buy-in:', err)
         void fetchData()
@@ -725,7 +725,7 @@ export default function ActiveGameClient({
         // real IDs and reconcile any drift.
         await fetchData()
       } catch (err) {
-        const msg = getBuyInErrorMessage(err)
+        const msg = getBuyInErrorMessage(err, t)
         if (msg) setBuyInError(msg)
         else console.error('Failed to set buy-in count:', err)
         // The optimistic state will discard at transition end; refetch
@@ -888,7 +888,7 @@ export default function ActiveGameClient({
         }))
       } catch (err) {
         console.error('Failed to update expense:', err)
-        setExpenseError(getExpenseErrorMessage(err, t.expenses.editFailed))
+        setExpenseError(getExpenseErrorMessage(err, t.expenses.editFailed, t))
         void fetchData()
       }
     })
@@ -930,7 +930,7 @@ export default function ActiveGameClient({
         }))
       } catch (err) {
         console.error('Failed to delete expense:', err)
-        setExpenseError(getExpenseErrorMessage(err, t.expenses.deleteFailed))
+        setExpenseError(getExpenseErrorMessage(err, t.expenses.deleteFailed, t))
         void fetchData()
       }
     })
@@ -1254,7 +1254,7 @@ export default function ActiveGameClient({
           }
         })
       } catch (err) {
-        const msg = getBuyInErrorMessage(err)
+        const msg = getBuyInErrorMessage(err, t)
         if (msg) setBuyInError(msg)
         else console.error('Failed to remove buy-in:', err)
         void fetchData()

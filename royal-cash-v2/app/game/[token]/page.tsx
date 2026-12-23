@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { Loading } from '@/components/ui/loading'
 import { PageHeader } from '@/components/layout/page-header'
 import { GameSpectatorView } from '@/components/games/game-spectator-view'
@@ -17,6 +17,7 @@ export default function GameAccessPage({
 }: {
   params: Promise<{ token: string }>
 }) {
+  const { t } = useLocale()
   const [token, setToken] = useState('')
   const [state, setState] = useState<AccessState>('loading')
   const [errorMsg, setErrorMsg] = useState('')
@@ -45,7 +46,7 @@ export default function GameAccessPage({
       setErrorMsg(t.invites.invalidLink)
       setSnapshot(null)
     }
-  }, [token])
+  }, [token, t])
 
   useEffect(() => {
     if (!token) return

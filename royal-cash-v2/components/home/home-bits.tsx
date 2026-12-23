@@ -82,7 +82,7 @@ export function FormBars({ form, small = false }: { form: number[]; small?: bool
 
 export function Chevron({ className = '' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 8 13" fill="none" className={`w-[7px] h-[11px] ${className}`} aria-hidden>
+    <svg viewBox="0 0 8 13" fill="none" className={`w-[7px] h-[11px] ltr:scale-x-[-1] ${className}`} aria-hidden>
       <path d="M7 1L1 6.5L7 12" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )

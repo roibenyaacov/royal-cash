@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -19,6 +19,7 @@ type Props = {
 }
 
 export function GameSettingsSheet({ open, onClose, ...rest }: Props) {
+  const { t } = useLocale()
   return (
     <BottomSheet open={open} onClose={onClose} title={t.game.gameSettings}>
       {/* BottomSheet unmounts children when closed, so this content remounts on
@@ -38,6 +39,7 @@ function SettingsContent({
   onSave,
   onRename,
 }: ContentProps) {
+  const { t } = useLocale()
   const [name, setName] = useState(gameName)
   const [restrict, setRestrict] = useState(managerPlayerIds.length > 0)
   const [selected, setSelected] = useState<Set<string>>(

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { t } from '@/lib/i18n/dictionary'
 import { useLocale } from '@/lib/i18n/locale-context'
 import { PageHeader } from '@/components/layout/page-header'
 import { Input } from '@/components/ui/input'
@@ -24,8 +23,8 @@ export default function CreateGamePage({
 }: {
   params: Promise<{ groupId: string }>
 }) {
+  const { t, locale } = useLocale()
   const router = useRouter()
-  const { locale } = useLocale()
   const [groupId, setGroupId] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)

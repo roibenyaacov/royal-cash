@@ -116,13 +116,14 @@ export function EveningSummary({
   const text = () =>
     eveningText({
       groupName,
-      date: `${weekday(day, 'he')} ${dayMonth(day)}`,
+      date: `${weekday(day, locale)} ${dayMonth(day)}`,
       currency,
       updated,
       tournaments: parts.flatMap((p) => (p.tournament ? [p.tournament] : [])),
       rows,
       transfers,
       names: new Map(players.map((p) => [p.id, p.name])),
+      locale,
     })
   async function save(): Promise<boolean> {
     setBusy(true)

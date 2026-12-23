@@ -13,3 +13,6 @@ export const localeMeta: Record<Locale, { label: string; dir: 'rtl' | 'ltr'; lan
   he: { label: 'עב', dir: 'rtl', lang: 'he' },
   en: { label: 'EN', dir: 'ltr', lang: 'en' },
 }
+
+/** Day before month in both languages, as everywhere in the app. */
+export const dateTag = (locale: Locale) => (locale === 'en' ? 'en-GB' : 'he-IL')
