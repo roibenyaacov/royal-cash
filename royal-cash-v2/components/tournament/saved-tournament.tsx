@@ -38,14 +38,14 @@ export function SavedTournament({
   /** Another game of the evening is still going: nothing to settle or send yet. */
   waiting: boolean
 }) {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
   const router = useRouter()
   const { game_id: gameId, group_id: groupId } = state
   const people = useMemo(() => new Map(players.map((p) => [p.id, p])), [players])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [asking, setAsking] = useState(false)
-  const text = () => tournamentText(state, transfers, new Map(players.map((p) => [p.id, p.name])))
+  const text = () => tournamentText(state, transfers, new Map(players.map((p) => [p.id, p.name])), locale)
 
   async function run(action: () => Promise<unknown>, then: string, failed: string): Promise<boolean> {
     setBusy(true)

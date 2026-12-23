@@ -2,7 +2,7 @@
 
 import { type InputHTMLAttributes, forwardRef } from 'react'
 import type { Currency } from '@/lib/domain/types'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 
 type MoneyInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
   label?: string
@@ -15,6 +15,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(
     { label, error, currency = 'ILS', className = '', id, ...props },
     ref,
   ) {
+    const { t } = useLocale()
     const inputId = id ?? label?.replace(/\s+/g, '-').toLowerCase()
     const symbol = t.currency[currency]
 

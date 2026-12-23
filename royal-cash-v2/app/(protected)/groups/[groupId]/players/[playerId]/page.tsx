@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { t } from '@/lib/i18n/dictionary'
+import { dateTag } from '@/lib/i18n/types'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { PageHeader } from '@/components/layout/page-header'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -27,6 +28,7 @@ export default function PlayerProfilePage({
 }: {
   params: Promise<{ groupId: string; playerId: string }>
 }) {
+  const { t, locale } = useLocale()
   const router = useRouter()
   const [groupId, setGroupId] = useState('')
   const [playerId, setPlayerId] = useState('')
@@ -341,7 +343,7 @@ export default function PlayerProfilePage({
                       {entry.game_name}
                     </p>
                     <p className="text-xs text-text-muted mt-0.5">
-                      {new Date(entry.game_date).toLocaleDateString('he-IL')}
+                      {new Date(entry.game_date).toLocaleDateString(dateTag(locale), { timeZone: 'UTC' })}
                     </p>
                   </IosListRow>
                 ))}

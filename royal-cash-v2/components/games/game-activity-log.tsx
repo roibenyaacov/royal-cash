@@ -3,8 +3,8 @@
 import { useMemo, useState } from 'react'
 import { Card } from '@/components/ui/card'
 import { ChevronForward } from '@/components/ui/chevron'
-import { t } from '@/lib/i18n/dictionary'
 import { useLocale } from '@/lib/i18n/locale-context'
+import type { TranslationDict } from '@/lib/i18n/types'
 import type { GameEvent, GameEventType, Currency } from '@/lib/domain/types'
 
 type GameActivityLogProps = {
@@ -29,9 +29,9 @@ export function GameActivityLog({
   playerNames,
   currency,
 }: GameActivityLogProps) {
+  const { t, dir } = useLocale()
   const [expanded, setExpanded] = useState(false)
   const [seenWatermark, setSeenWatermark] = useState<number | null>(null)
-  const { dir } = useLocale()
   const symbol = t.currency[currency]
   const grouped = useMemo(() => groupConsecutiveEvents(events), [events])
 
@@ -95,13 +95,13 @@ export function GameActivityLog({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm text-text-primary">
-                      {formatGroupedText(entry, playerNames, symbol)}
+                      {formatGroupedText(entry, playerNames, symbol, t)}
                     </p>
                     {entry.count === 1 &&
                       entry.description &&
                       !entry.event_type.startsWith('expense_') && (
                         <p className="text-xs text-text-muted mt-0.5">
-                          {entry.description}
+                          {eventNote(entry.description, t)}
                         </p>
                       )}
                   </div>
@@ -167,6 +167,7 @@ function formatGroupedText(
   entry: GroupedEvent,
   playerNames: Map<string, string>,
   symbol: string,
+  t: TranslationDict,
 ): string {
   const playerName = entry.player_id
     ? playerNames.get(entry.player_id) ?? t.game.unknownPlayer
@@ -190,8 +191,22 @@ function formatGroupedText(
   }
 }
 
+/** What the app itself wrote beside an event is stored in Hebrew. */
+function eventNote(description: string, t: TranslationDict): string {
+  switch (description) {
+    case 'כניסה ראשונית':
+      return t.game.noteFirstBuyIn
+    case 'הצטרפות למשחק':
+      return t.game.noteJoined
+    case 'הוסר מהשולחן':
+      return t.game.noteRemoved
+    default:
+      return description
+  }
+}
+
 function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('he-IL', {
+  return new Date(iso).toLocaleTimeString('en-GB', {
     hour: '2-digit',
     minute: '2-digit',
   })

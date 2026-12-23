@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -53,6 +53,7 @@ export function AddPlayerToGameSheet({
   onAddBuyInToPlayer,
   onAddNew,
 }: Props) {
+  const { t } = useLocale()
   const [tab, setTab] = useState<Tab>('existing')
   const [newName, setNewName] = useState('')
   const [addToGroup, setAddToGroup] = useState(false)

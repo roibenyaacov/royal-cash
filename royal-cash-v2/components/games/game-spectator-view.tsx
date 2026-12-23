@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { Card } from '@/components/ui/card'
 import { IosListGroup, IosListRow } from '@/components/ui/ios-list'
 import { GameActivityLog } from '@/components/games/game-activity-log'
@@ -14,6 +14,7 @@ type GameSpectatorViewProps = {
 }
 
 export function GameSpectatorView({ snapshot, readOnlyLabel }: GameSpectatorViewProps) {
+  const { t } = useLocale()
   const { game, players, expenses, events, results, settlements } = snapshot
   const currency = game.currency as Currency
   const symbol = t.currency[currency]

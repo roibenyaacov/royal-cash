@@ -1,4 +1,4 @@
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { Card } from '@/components/ui/card'
 import type { Currency } from '@/lib/domain/types'
 
@@ -27,6 +27,7 @@ function formatMoney(symbol: string, amount: number, signed = false): string {
 }
 
 export function PlayerStatsCard({ stats, currency, rank }: PlayerStatsCardProps) {
+  const { t } = useLocale()
   const symbol = t.currency[currency]
   const hasGames = stats.gamesPlayed > 0
 

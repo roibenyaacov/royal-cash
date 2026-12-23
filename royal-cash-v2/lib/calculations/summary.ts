@@ -1,4 +1,5 @@
 import type { Game, GameResult } from '@/lib/domain/types'
+import type { Locale } from '@/lib/i18n/types'
 import type { SettlementTransfer } from './settlement'
 import { DOWNLOAD_PAGE_URL } from '@/lib/app-store'
 
@@ -11,41 +12,61 @@ const CURRENCY_SYMBOLS: Record<string, string> = { ILS: '₪', USD: '$', EUR: '�
 // start of every line keeps it Hebrew, and one after each name stops an
 // English name from pulling the amount next to it into its own run.
 const RLM = '\u200F'
+// The same, for a message in English with Hebrew names in it.
+const LRM = '\u200E'
+const mark = (locale: Locale) => (locale === 'en' ? LRM : RLM)
 
 const isHebrew = (text: string) => /^[\u0590-\u05FF]/.test(text.trim())
 
-/** A name followed by an RLM, so what comes after it stays right-to-left. */
-export const rtlName = (name: string) => `${name}${RLM}`
+/** A name followed by a mark, so what comes after it keeps the message's direction. */
+export const markedName = (name: string, locale: Locale = 'he') => `${name}${mark(locale)}`
 
 /** One line per transfer, or one that says there are none. */
 export function transferLines(
   settlements: SettlementTransfer[],
   playerNames: Map<string, string>,
   symbol: string,
+  locale: Locale = 'he',
 ): string[] {
-  if (settlements.length === 0) return ['קיזוזים: אין']
+  if (settlements.length === 0) return [locale === 'en' ? 'Transfers: none' : 'קיזוזים: אין']
   return settlements.map((s) => {
     const from = playerNames.get(s.from) ?? s.from
     const to = playerNames.get(s.to) ?? s.to
+    if (locale === 'en') {
+      return `${markedName(from, locale)} pays ${markedName(to, locale)}: ${symbol}${s.amount}`
+    }
     // "ל-Yuval" reads as a name; "לYuval" reads as one strange word.
     const toPrefix = isHebrew(to) ? 'ל' : 'ל-'
-    return `${rtlName(from)} מעביר ${toPrefix}${rtlName(to)}: ${s.amount}${symbol}`
+    return `${markedName(from)} מעביר ${toPrefix}${markedName(to)}: ${s.amount}${symbol}`
   })
 }
 
 // Every summary lands in a group chat full of people who might want the
 // app for their own game: the last line says where to get it.
-export const SHARE_FOOTER = [
-  '',
-  'נתראה בערב הבא !',
-  '',
-  'ערב טוב נסגר עם רויאל קאש.',
-  `להורדה: ${DOWNLOAD_PAGE_URL}`,
-]
+export const shareFooter = (locale: Locale = 'he'): string[] =>
+  locale === 'en'
+    ? [
+        '',
+        'See you next time!',
+        '',
+        'A good night, settled with Royal Cash.',
+        `Get it: ${DOWNLOAD_PAGE_URL}`,
+      ]
+    : [
+        '',
+        'נתראה בערב הבא !',
+        '',
+        'ערב טוב נסגר עם רויאל קאש.',
+        `להורדה: ${DOWNLOAD_PAGE_URL}`,
+      ]
 
-/** Joins the lines so that WhatsApp shows each of them right to left. */
-export const rtlMessage = (lines: string[]) =>
-  lines.map((line) => (line ? RLM + line : line)).join('\n')
+/** Joins the lines so that WhatsApp shows each of them in the message's direction. */
+export const shareMessage = (lines: string[], locale: Locale = 'he') =>
+  lines.map((line) => (line ? mark(locale) + line : line)).join('\n')
+
+/** "150₪" in Hebrew, "₪150" in English. */
+export const shareAmount = (n: number, symbol: string, locale: Locale = 'he') =>
+  locale === 'en' ? `${symbol}${n}` : `${n}${symbol}`
 
 export const currencySymbol = (currency: Game['currency']) => CURRENCY_SYMBOLS[currency] ?? '₪'
 
@@ -53,14 +74,15 @@ export function generateWhatsAppSettlementText(
   game: Pick<Game, 'name' | 'currency'>,
   settlements: SettlementTransfer[],
   playerNames: Map<string, string>,
+  locale: Locale = 'he',
 ): string {
-  return rtlMessage([
-    'סיכום שולחן – Royal Cash',
-    rtlName(game.name),
+  return shareMessage([
+    locale === 'en' ? 'Table summary – Royal Cash' : 'סיכום שולחן – Royal Cash',
+    markedName(game.name, locale),
     '',
-    ...transferLines(settlements, playerNames, currencySymbol(game.currency)),
-    ...SHARE_FOOTER,
-  ])
+    ...transferLines(settlements, playerNames, currencySymbol(game.currency), locale),
+    ...shareFooter(locale),
+  ], locale)
 }
 
 type PlayerNameMap = Map<string, string>

@@ -1,7 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { t } from '@/lib/i18n/dictionary'
+import { dateTag, type Locale } from '@/lib/i18n/types'
+import { useLocale } from '@/lib/i18n/locale-context'
 import {
   buildBalanceSeries,
   type RangeKey,
@@ -12,11 +13,11 @@ type BalanceChartProps = {
   history: PersonalGameHistoryEntry[]
 }
 
-const RANGES: { key: RangeKey; label: string }[] = [
-  { key: '30d', label: t.profile.range30d },
-  { key: '90d', label: t.profile.range90d },
-  { key: '365d', label: t.profile.range365d },
-  { key: 'all', label: t.profile.rangeAll },
+const RANGES: { key: RangeKey; label: 'range30d' | 'range90d' | 'range365d' | 'rangeAll' }[] = [
+  { key: '30d', label: 'range30d' },
+  { key: '90d', label: 'range90d' },
+  { key: '365d', label: 'range365d' },
+  { key: 'all', label: 'rangeAll' },
 ]
 
 // Drawn in a fixed viewBox and scaled by CSS, so there is no measuring of the
@@ -27,7 +28,7 @@ const PAD_X = 6
 const PAD_TOP = 10
 const PAD_BOTTOM = 14
 
-const symbol = t.currency.ILS
+const symbol = '₪'
 
 function formatSigned(amount: number): string {
   const abs = Math.abs(amount)
@@ -36,13 +37,14 @@ function formatSigned(amount: number): string {
   return `${symbol}0`
 }
 
-function formatShortDate(iso: string): string {
+function formatShortDate(iso: string, locale: Locale): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })
+  return d.toLocaleDateString(dateTag(locale), { day: 'numeric', month: 'numeric', timeZone: 'UTC' })
 }
 
 export function BalanceChart({ history }: BalanceChartProps) {
+  const { t, locale } = useLocale()
   const [range, setRange] = useState<RangeKey>('90d')
 
   const series = useMemo(() => buildBalanceSeries(history, range), [history, range])
@@ -125,7 +127,7 @@ export function BalanceChart({ history }: BalanceChartProps) {
                   : 'text-text-muted active:bg-surface'
               }`}
           >
-            {r.label}
+            {t.profile[r.label]}
           </button>
         ))}
       </div>
@@ -193,10 +195,10 @@ export function BalanceChart({ history }: BalanceChartProps) {
 
             <div className="flex justify-between px-1 mt-1">
               <span className="text-[10px] text-text-muted">
-                {formatShortDate(series.points[0].date)}
+                {formatShortDate(series.points[0].date, locale)}
               </span>
               <span className="text-[10px] text-text-muted">
-                {formatShortDate(series.points[n - 1].date)}
+                {formatShortDate(series.points[n - 1].date, locale)}
               </span>
             </div>
           </div>

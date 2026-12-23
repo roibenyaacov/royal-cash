@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { generateSummaryText, generateWhatsAppSettlementText } from './summary'
+import { eveningText } from './evening'
 import type { GameResult } from '@/lib/domain/types'
 
 const makeResult = (playerId: string, finalBalance: number): GameResult => ({
@@ -107,5 +108,56 @@ describe('generateSummaryText', () => {
       expect(line.startsWith('\u200F')).toBe(true)
     }
     expect(text).toContain('Dvir\u200F מעביר ל-Yuval\u200F: 150₪')
+  })
+})
+
+describe('messages in English', () => {
+  const enNames = new Map([
+    ['tamar', 'תמר'],
+    ['roi', 'Roi'],
+  ])
+  const clean = (text: string) => text.replace(/[\u200e\u200f]/g, '')
+
+  it('writes the table summary left to right, with no Hebrew of its own', () => {
+    const text = generateWhatsAppSettlementText(
+      { name: 'Friday', currency: 'ILS' },
+      [{ from: 'tamar', to: 'roi', amount: 150 }],
+      enNames,
+      'en',
+    )
+    for (const line of text.split('\n').filter(Boolean)) expect(line.startsWith('\u200E')).toBe(true)
+    expect(clean(text)).toContain('Table summary – Royal Cash\nFriday\n\nתמר pays Roi: ₪150')
+    expect(clean(text).replace('תמר', '')).not.toMatch(/[א-ת]/)
+  })
+
+  it('writes the evening summary in English too', () => {
+    const text = clean(
+      eveningText({
+        groupName: 'Poker Night',
+        date: 'Thursday 24/12',
+        currency: 'ILS',
+        updated: true,
+        locale: 'en',
+        tournaments: [
+          {
+            name: 'T',
+            buy_in: 100,
+            prizes: [100, 50],
+            deal: { prizes: [{ player_id: 'roi', amount: 80 }, { player_id: 'tamar', amount: 70 }], winner_id: null },
+            players: [
+              { player_id: 'roi', entries: 1, out: false, busted_at: null, place: null },
+              { player_id: 'tamar', entries: 1, out: false, busted_at: null, place: null },
+            ],
+          },
+        ],
+        rows: [],
+        transfers: [],
+        names: enNames,
+      }),
+    )
+    expect(text).toContain('Updated evening summary – Royal Cash\nPoker Night · Thursday 24/12')
+    expect(text).toContain('🏆 Tournament · Split\n• Roi – ₪80\n• תמר – ₪70')
+    expect(text).toContain('💸 Transfers\nTransfers: none')
+    expect(text.replace('תמר', '')).not.toMatch(/[א-ת]/)
   })
 })

@@ -1,7 +1,6 @@
 'use client'
 
 import { useMemo } from 'react'
-import { t } from '@/lib/i18n/dictionary'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Card } from '@/components/ui/card'
 import { ChevronForward } from '@/components/ui/chevron'
@@ -39,7 +38,7 @@ export function ExpenseListSheet({
   currency,
   onSelect,
 }: ExpenseListSheetProps) {
-  const { dir } = useLocale()
+  const { t, dir } = useLocale()
   const symbol = t.currency[currency]
 
   const playerNames = useMemo(

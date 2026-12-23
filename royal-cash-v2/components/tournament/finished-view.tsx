@@ -36,7 +36,7 @@ export function FinishedView({
   /** Back to the question of who won, or to the table when they split. */
   onFix: () => Promise<Outcome>
 }) {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
   const router = useRouter()
   const { game_id: gameId, group_id: groupId, date, currency } = state
   const [expenses, setExpenses] = useState<Expense[]>([])
@@ -150,7 +150,7 @@ export function FinishedView({
               size="lg"
               className={tall}
               disabled={waiting}
-              onClick={() => void saveAndShare(tournamentText(state, transfers, names), t.tour.results, save)}
+              onClick={() => void saveAndShare(tournamentText(state, transfers, names, locale), t.tour.results, save)}
             >
               {busy ? t.tour.saving : t.tour.saveAndShare}
             </Button>

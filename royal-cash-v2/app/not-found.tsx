@@ -1,8 +1,9 @@
 import Link from 'next/link'
-import { t } from '@/lib/i18n/dictionary'
+import { getTranslations } from '@/lib/i18n/get-translations'
 import { Button } from '@/components/ui/button'
 
-export default function NotFound() {
+export default async function NotFound() {
+  const t = await getTranslations()
   return (
     <div className="flex flex-col items-center justify-center min-h-dvh px-6 bg-bg">
       <div className="flex flex-col items-center gap-4 max-w-sm w-full">

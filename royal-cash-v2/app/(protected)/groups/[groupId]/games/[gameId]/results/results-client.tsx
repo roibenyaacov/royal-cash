@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { PageHeader } from '@/components/layout/page-header'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -38,6 +38,7 @@ export default function ResultsClient({
   inEvening = false,
   waiting = false,
 }: ResultsClientProps) {
+  const { t, locale } = useLocale()
   const router = useRouter()
   const [finalizing, setFinalizing] = useState(false)
   const [reopening, setReopening] = useState(false)
@@ -88,7 +89,7 @@ export default function ResultsClient({
       setFinalizing(false)
       return false
     }
-  }, [gameId, groupId, router])
+  }, [gameId, groupId, router, t])
 
   const finalizeAndNavigate = useCallback(async () => {
     if (finalizing) return
@@ -116,7 +117,7 @@ export default function ResultsClient({
       )
       setReopening(false)
     }
-  }, [gameId, groupId, reopening, finalizing, router])
+  }, [gameId, groupId, reopening, finalizing, router, t])
 
   // A finalized game is already in the group's stats and podium, so reopening
   // it rewrites history — ask first. An unfinalized one goes straight back.
@@ -143,7 +144,7 @@ export default function ResultsClient({
       return
     }
 
-    const text = generateWhatsAppSettlementText(game, settlementTransfers, playerNames)
+    const text = generateWhatsAppSettlementText(game, settlementTransfers, playerNames, locale)
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`
 
     if (!isNativePlatform()) {
@@ -169,6 +170,8 @@ export default function ResultsClient({
     await notifySuccess()
     router.push(`/groups/${groupId}`)
   }, [
+    t,
+    locale,
     game,
     settlementTransfers,
     playerNames,

@@ -458,7 +458,7 @@ export function TournamentSetup({
             <button key={key} type="button" onClick={() => setSheet(key)} className={row}>
               <span className="flex-1">{label}</span>
               <span className="text-[15px] text-text-secondary tabular-nums">{now && value}</span>
-              <ChevronForward className="text-text-secondary shrink-0" />
+              <ChevronForward className="text-text-secondary shrink-0 ltr:scale-x-[-1]" />
             </button>
           ))}
         </div>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { Button } from '@/components/ui/button'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Input } from '@/components/ui/input'
@@ -76,6 +76,7 @@ export default function GroupsClient({
   firstName?: string
   home: HomeData | null
 }) {
+  const { t } = useLocale()
   const router = useRouter()
   const [now, setNow] = useState<Date | null>(null)
   // eslint-disable-next-line react-hooks/set-state-in-effect

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { Button } from '@/components/ui/button'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Input } from '@/components/ui/input'
@@ -18,6 +18,7 @@ import { invitePathFromText } from '@/lib/native/deep-link'
  * message by hand works too (invitePathFromText picks the link out).
  */
 export function PasteInvite({ prominent = false }: { prominent?: boolean }) {
+  const { t } = useLocale()
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')

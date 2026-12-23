@@ -1,10 +1,11 @@
 'use client'
 
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { PageHeader } from '@/components/layout/page-header'
 import { OddsCalculator } from '@/components/tools/odds-calculator'
 
 export default function OddsToolsPage() {
+  const { t } = useLocale()
   return (
     <>
       <PageHeader title={t.tools.oddsCalc} />

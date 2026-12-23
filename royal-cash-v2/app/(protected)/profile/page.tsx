@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { t } from '@/lib/i18n/dictionary'
+import { dateTag } from '@/lib/i18n/types'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -25,16 +26,16 @@ import { PlayerAvatar } from '@/components/games/player-avatar'
 import { ContactLink } from '@/components/layout/contact-link'
 import { LegalLinks } from '@/components/legal/legal-links'
 
-function getSaveErrorMessage(err: unknown): string {
+function getSaveErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error && err.message) return err.message
   if (typeof err === 'object' && err !== null && 'message' in err) {
     const message = (err as { message: unknown }).message
     if (typeof message === 'string' && message.trim()) return message
   }
-  return 'שגיאה בשמירה'
+  return fallback
 }
 
-const symbol = t.currency.ILS
+const symbol = '₪'
 
 function formatSignedAmount(amount: number): string {
   const abs = Math.abs(amount)
@@ -114,6 +115,7 @@ function IconEdit() {
 }
 
 export default function ProfilePage() {
+  const { t, locale } = useLocale()
   const [stats, setStats] = useState<PersonalStats | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -190,7 +192,7 @@ export default function ProfilePage() {
       }
       setEditOpen(false)
     } catch (err) {
-      setSaveError(getSaveErrorMessage(err))
+      setSaveError(getSaveErrorMessage(err, t.common.error))
       console.error('Failed to update profile:', err)
     } finally {
       setSaving(false)
@@ -350,7 +352,7 @@ export default function ProfilePage() {
 
         {/* Personal details card */}
         <div className="rounded-[var(--radius-card)] bg-surface-elevated border border-border overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-2 border-b border-border">
+          <div className="flex ltr:flex-row-reverse items-center justify-between px-3 py-2 border-b border-border">
             <button
               type="button"
               onClick={() => {
@@ -363,7 +365,7 @@ export default function ProfilePage() {
               <IconEdit />
               <span className="text-sm text-accent">{t.common.edit}</span>
             </button>
-            <div className="flex items-center gap-2">
+            <div className="flex ltr:flex-row-reverse items-center gap-2">
               <span className="text-sm font-semibold text-text-primary">
                 {t.profile.personalDetails}
               </span>
@@ -371,18 +373,18 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between px-3 py-2 border-b border-border">
+          <div className="flex ltr:flex-row-reverse items-center justify-between px-3 py-2 border-b border-border">
             <p className="text-sm text-text-secondary truncate max-w-[55%]">
               {profile?.full_name || t.profile.noName}
             </p>
             <span className="text-xs text-text-muted shrink-0">{t.profile.fullName}</span>
           </div>
 
-          <div className="flex items-center justify-between px-3 py-2">
+          <div className="flex ltr:flex-row-reverse items-center justify-between px-3 py-2">
             <p className="text-sm text-text-secondary" dir="ltr">
               {profile?.phone || t.profile.noPhone}
             </p>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex ltr:flex-row-reverse items-center gap-1.5 shrink-0">
               <span className="text-xs text-text-muted">{t.profile.phoneForBit}</span>
               <span className="text-accent font-bold text-sm">₿</span>
             </div>
@@ -445,7 +447,7 @@ export default function ProfilePage() {
                           )}
                         </p>
                         <p className="text-xs text-text-muted mt-0.5">
-                          {new Date(entry.gameDate).toLocaleDateString('he-IL')}
+                          {new Date(entry.gameDate).toLocaleDateString(dateTag(locale), { timeZone: 'UTC' })}
                         </p>
                       </div>
                       <p

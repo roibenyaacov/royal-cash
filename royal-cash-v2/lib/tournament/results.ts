@@ -3,12 +3,14 @@ import { calcAllPlayerBalances } from '@/lib/calculations/balance'
 import { calcSettlements, type SettlementTransfer } from '@/lib/calculations/settlement'
 import {
   currencySymbol,
-  rtlMessage,
-  rtlName,
-  SHARE_FOOTER,
+  markedName,
+  shareAmount,
+  shareFooter,
+  shareMessage,
   transferLines,
 } from '@/lib/calculations/summary'
 import { validateGameForClose, type ValidationError } from '@/lib/calculations/validation'
+import type { Locale } from '@/lib/i18n/types'
 import { actualStarts } from './clock'
 import { byDeal } from './deal'
 import type { TournamentEvent, TournamentState } from './types'
@@ -140,30 +142,38 @@ export function stopMinutes(all: Stop[], kind: Stop['kind']): number {
 }
 
 /** Paid places, one per line, for the group chat. */
-export function prizeLines(rows: PlaceRow[], names: Map<string, string>, symbol: string): string[] {
+export function prizeLines(
+  rows: PlaceRow[],
+  names: Map<string, string>,
+  symbol: string,
+  locale: Locale = 'he',
+): string[] {
   return rows
     .filter((r) => r.prize > 0)
-    .map((r) => `${r.place == null ? '•' : `${r.place}.`} ${rtlName(names.get(r.playerId) ?? '')} – ${r.prize}${symbol}`)
+    .map((r) => `${r.place == null ? '•' : `${r.place}.`} ${markedName(names.get(r.playerId) ?? '', locale)} – ${shareAmount(r.prize, symbol, locale)}`)
 }
 
 /** Said beside the title when the last ones split the money. */
-export const dealNote = (state: Pick<TournamentState, 'deal'>) => (state.deal ? ' · חלוקה' : '')
+export const dealNote = (state: Pick<TournamentState, 'deal'>, locale: Locale = 'he') =>
+  state.deal ? (locale === 'en' ? ' · Split' : ' · חלוקה') : ''
 
 export function tournamentText(
   state: Pick<TournamentState, 'name' | 'currency' | 'players' | 'prizes' | 'buy_in' | 'deal'>,
   transfers: SettlementTransfer[],
   names: Map<string, string>,
+  locale: Locale = 'he',
 ): string {
+  const en = locale === 'en'
   const symbol = currencySymbol(state.currency)
-  return rtlMessage([
-    'סיכום טורניר – Royal Cash',
-    rtlName(state.name),
+  return shareMessage([
+    en ? 'Tournament summary – Royal Cash' : 'סיכום טורניר – Royal Cash',
+    markedName(state.name, locale),
     '',
-    `🏆 טורניר${dealNote(state)}`,
-    ...prizeLines(placeRows(state), names, symbol),
+    `🏆 ${en ? 'Tournament' : 'טורניר'}${dealNote(state, locale)}`,
+    ...prizeLines(placeRows(state), names, symbol, locale),
     '',
-    '💸 העברות',
-    ...transferLines(transfers, names, symbol),
-    ...SHARE_FOOTER,
-  ])
+    en ? '💸 Transfers' : '💸 העברות',
+    ...transferLines(transfers, names, symbol, locale),
+    ...shareFooter(locale),
+  ], locale)
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, useCallback } from 'react'
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { PlayerAvatar } from '@/components/games/player-avatar'
 import { createClient } from '@/lib/supabase/client'
 import { setMyAvatarAction } from '@/app/actions/profile'
@@ -61,6 +61,7 @@ export function AvatarUploader({
   imageUrl,
   onChange,
 }: AvatarUploaderProps) {
+  const { t } = useLocale()
   const inputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -75,8 +76,7 @@ export function AvatarUploader({
       return t.profile.photoTooLarge
     }
     return t.profile.photoFailed
-  }, [])
-
+  }, [t])
   const handleFile = useCallback(
     async (file: File) => {
       setError('')
@@ -142,7 +142,7 @@ export function AvatarUploader({
         setBusy(false)
       }
     },
-    [userId, onChange, describe],
+    [userId, onChange, describe, t],
   )
 
   const handleRemove = useCallback(async () => {
