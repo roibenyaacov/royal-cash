@@ -27,7 +27,7 @@ type IosListRowProps = {
 }
 
 const rowClass =
-  'flex items-center gap-3.5 px-4 min-h-[44px] py-3 w-full text-right active:bg-surface-elevated/80 transition-colors'
+  'flex items-center gap-3.5 px-4 min-h-[44px] py-3 w-full text-start active:bg-surface-elevated/80 transition-colors'
 
 export function IosListRow({
   children,
@@ -43,7 +43,7 @@ export function IosListRow({
       {leading && <div className="shrink-0">{leading}</div>}
       <div className="flex-1 min-w-0">{children}</div>
       {trailing}
-      {showChevron && <ChevronForward className="text-text-secondary shrink-0" />}
+      {showChevron && <ChevronForward className="text-text-secondary shrink-0 ltr:scale-x-[-1]" />}
     </>
   )
 

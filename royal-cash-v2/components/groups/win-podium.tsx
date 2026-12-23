@@ -1,4 +1,4 @@
-import { t } from '@/lib/i18n/dictionary'
+import { useLocale } from '@/lib/i18n/locale-context'
 import type { Currency, GroupWinRecord } from '@/lib/domain/types'
 
 type WinPodiumProps = {
@@ -14,6 +14,7 @@ const podiumMeta = [
 ] as const
 
 export function WinPodium({ records, playerNames, currency }: WinPodiumProps) {
+  const { t } = useLocale()
   const symbol = t.currency[currency]
 
   if (records.length === 0) {

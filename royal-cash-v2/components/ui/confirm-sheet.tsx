@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useLocale } from '@/lib/i18n/locale-context'
 import { BottomSheet } from './bottom-sheet'
 import { Button } from './button'
 import { Input } from './input'
@@ -22,10 +23,11 @@ export function ConfirmSheet({
   title,
   message,
   confirmLabel,
-  cancelLabel = 'ביטול',
+  cancelLabel,
   onConfirm,
   requireTyping,
 }: ConfirmSheetProps) {
+  const { t } = useLocale()
   const [typed, setTyped] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -64,7 +66,7 @@ export function ConfirmSheet({
         )}
         <div className="flex gap-2">
           <Button variant="secondary" className="flex-1" onClick={handleClose} disabled={loading}>
-            {cancelLabel}
+            {cancelLabel ?? t.common.cancel}
           </Button>
           <Button
             variant="danger"

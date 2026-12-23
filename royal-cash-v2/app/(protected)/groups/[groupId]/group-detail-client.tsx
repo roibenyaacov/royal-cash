@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { t } from '@/lib/i18n/dictionary'
 import { useLocale } from '@/lib/i18n/locale-context'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
@@ -27,6 +26,7 @@ import { archiveGroupAction } from '@/app/actions/groups'
 import { getGroupInviteUrl } from '@/lib/site-url'
 import { formatHour } from '@/lib/tournament/clock'
 import { dayMonth, weekday } from '@/lib/tournament/setup'
+import type { Locale } from '@/lib/i18n/types'
 import type { TournamentOutcome, TournamentStatus } from '@/lib/db/tournaments'
 import type {
   Player,
@@ -37,13 +37,18 @@ import type {
   Currency,
 } from '@/lib/domain/types'
 
-function formatGameDate(iso: string): string {
+/** Day before month in both languages, as everywhere in the app. */
+const dateTag = (locale: Locale) => (locale === 'en' ? 'en-GB' : 'he-IL')
+
+/** `games.date` is a UTC day, whatever the viewer's time zone. */
+function formatGameDate(iso: string, locale: Locale): string {
   const d = new Date(iso)
   if (isNaN(d.getTime())) return ''
-  return d.toLocaleDateString('he-IL', {
+  return d.toLocaleDateString(dateTag(locale), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+    timeZone: 'UTC',
   })
 }
 
@@ -77,6 +82,7 @@ export default function GroupDetailClient({
   winRecordPlayers,
   currentUserId,
 }: GroupDetailClientProps) {
+  const { t, locale } = useLocale()
   const router = useRouter()
   const [group, setGroup] = useState<Group>(initialGroup)
   const [showSettings, setShowSettings] = useState(false)
@@ -241,7 +247,7 @@ export default function GroupDetailClient({
                     {g.name}
                   </p>
                   <p className="text-xs text-text-muted mt-0.5">
-                    {formatGameDate(g.date ?? g.created_at)}
+                    {formatGameDate(g.date ?? g.created_at, locale)}
                   </p>
                 </IosListRow>
               ))}
@@ -280,7 +286,7 @@ export default function GroupDetailClient({
                     {g.name}
                   </p>
                   <p className="text-xs text-text-muted mt-0.5">
-                    {formatGameDate(g.date ?? g.created_at)}
+                    {formatGameDate(g.date ?? g.created_at, locale)}
                   </p>
                 </IosListRow>
               ))}
@@ -345,7 +351,7 @@ export default function GroupDetailClient({
                   leading={
                     <div className="w-11 h-11 rounded-full bg-surface-elevated border border-border flex items-center justify-center shrink-0">
                       <span className="text-sm text-text-secondary font-medium leading-none tabular-nums">
-                        {new Date(games[0].date).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' })}
+                        {new Date(games[0].date).toLocaleDateString(dateTag(locale), { day: '2-digit', month: '2-digit', timeZone: 'UTC' })}
                       </span>
                     </div>
                   }
@@ -474,6 +480,7 @@ function KindIcon({ kind }: { kind?: Game['kind'] }) {
 
 /** The first three of a tournament, or those who split it. */
 function Places({ outcome, names }: { outcome: TournamentOutcome; names: Map<string, string> }) {
+  const { t } = useLocale()
   const name = (id: string) => names.get(id) ?? ''
   if (outcome.split.length > 0) {
     return (
@@ -497,7 +504,7 @@ function Places({ outcome, names }: { outcome: TournamentOutcome; names: Map<str
 /** Being played now, waiting to start, or planned for a day and an hour. */
 function ActiveBadge({ tournament }: { tournament?: TournamentStatus }) {
   // The planned hour is the viewer's, so it waits for mount.
-  const { locale } = useLocale()
+  const { t, locale } = useLocale()
   const [now, setNow] = useState<number | null>(null)
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setNow(Date.now()), [])
