@@ -857,6 +857,7 @@ export const en = {
       newTv: 'New TV',
       openOnIt: 'On it, open',
       scan: 'Scan the code with your camera',
+      onlyOnce: 'First time only. Worth bookmarking on the TV.',
       typeCode: 'Type the code',
       code: 'Code',
       connect: 'Connect',

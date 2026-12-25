@@ -152,6 +152,7 @@ export function TvSheet({
               <span>{step}</span>
             </div>
           ))}
+          <p className="text-[15px] text-text-secondary">{t.tour.tv.onlyOnce}</p>
           {typing ? (
             <form
               className="home-reveal flex gap-2"

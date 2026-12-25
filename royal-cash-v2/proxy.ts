@@ -33,6 +33,14 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request })
   }
 
+  // Typed by hand on a television, whose keyboard likes to start with a
+  // capital or end with a space. "/TV" used to end up at sign-in.
+  if (pathname !== '/tv' && /^\/tv(%20|\/)*$/i.test(pathname)) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/tv'
+    return NextResponse.redirect(url)
+  }
+
   const { response, isAuthenticated } = await updateSession(request)
 
   // Design previews with made-up data; the page itself 404s in production.
