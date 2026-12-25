@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback, useEffect, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { PageHeader } from '@/components/layout/page-header'
 import { Card } from '@/components/ui/card'
@@ -26,6 +26,7 @@ import { getGameBuyIns } from '@/lib/db/buy-ins'
 import { getGameCashOuts } from '@/lib/db/cashouts'
 import { getGameExpensesWithParticipants } from '@/lib/db/expenses'
 import { calcPlayerBuyIns } from '@/lib/calculations/buy-ins'
+import { sendAgainIfLost } from '@/lib/net/connection'
 import { useGameRealtime } from '@/hooks/use-game-realtime'
 import type {
   Game,
@@ -67,6 +68,11 @@ export default function CloseGameClient({
   const { t, dir } = useLocale()
   const router = useRouter()
   const [saving, setSaving] = useState(false)
+  // The buttons stay busy until the next screen is actually up. There is no
+  // loading.tsx between these screens on purpose: React holds such a screen
+  // for 300ms, longer than the page itself usually takes.
+  const [leaving, startLeaving] = useTransition()
+  const busy = saving || leaving
   const [showExpenseList, setShowExpenseList] = useState(false)
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null)
   const [expenseError, setExpenseError] = useState('')
@@ -97,6 +103,11 @@ export default function CloseGameClient({
     },
   )
   const [errors, setErrors] = useState<string[]>([])
+
+  // The next screen's frame is ready before "calculate" is pressed.
+  useEffect(() => {
+    router.prefetch(`/groups/${groupId}/games/${gameId}/results`)
+  }, [router, groupId, gameId])
 
   const fetchData = useCallback(async () => {
     const supabase = createClient()
@@ -291,9 +302,9 @@ export default function CloseGameClient({
       // Final balances + settlements are recomputed and validated on the
       // server inside closeGameAction. The client only submits the
       // human-entered cash-out amounts.
-      await closeGameAction(gameId, cashOutAmounts)
-      router.refresh()
-      router.replace(`/groups/${groupId}/games/${gameId}/results`)
+      // Sent again if the answer was lost: closing a closed game changes nothing.
+      await sendAgainIfLost(() => closeGameAction(gameId, cashOutAmounts))
+      startLeaving(() => router.replace(`/groups/${groupId}/games/${gameId}/results`))
     } catch (err) {
       console.error('Failed to close game:', err)
       setErrors([getCloseErrorMessage(err)])
@@ -413,9 +424,9 @@ export default function CloseGameClient({
             fullWidth
             size="lg"
             onClick={handleCalculate}
-            disabled={saving || !synced}
+            disabled={busy || !synced}
           >
-            {saving || !synced ? t.common.loading : t.close.calculateResults}
+            {busy || !synced ? t.common.loading : t.close.calculateResults}
           </Button>
           {/* A way out that is not "calculate results". This screen is where
               a reopened table lands, and the only exit used to be the header
@@ -428,8 +439,10 @@ export default function CloseGameClient({
             variant="secondary"
             fullWidth
             size="lg"
-            disabled={saving}
-            onClick={() => router.push(`/groups/${groupId}/games/${gameId}`)}
+            disabled={busy}
+            onClick={() =>
+              startLeaving(() => router.push(`/groups/${groupId}/games/${gameId}`))
+            }
           >
             {t.close.backToGame}
           </Button>

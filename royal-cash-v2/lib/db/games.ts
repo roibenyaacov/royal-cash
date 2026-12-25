@@ -44,9 +44,13 @@ export async function getGame(
     .from('games')
     .select('*')
     .eq('id', gameId)
-    .single()
+    .maybeSingle()
 
-  if (error) return null
+  // A malformed id in the address is a game that does not exist. Anything else
+  // is a failed read: reporting it as "no such game" showed a 404 for a table
+  // that was fine.
+  if (error?.code === '22P02') return null
+  if (error) throw error
   return data
 }
 

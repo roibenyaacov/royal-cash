@@ -42,16 +42,28 @@ export async function assertGroupOwner(
   }
 }
 
+/**
+ * `playerIds`: players who must already sit at this table. Checked here because
+ * the user, the game and the seats can be read at the same time, where one
+ * after another they were most of the wait for every buy-in.
+ */
 export async function authorizeActiveGameMutation(
   gameId: string,
+  playerIds: string[] = [],
 ): Promise<ActiveGameMutationContext> {
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const [
+    {
+      data: { user },
+    },
+    game,
+    seated,
+  ] = await Promise.all([
+    supabase.auth.getUser(),
+    dbGetGame(supabase, gameId),
+    seatedAmong(supabase, gameId, playerIds),
+  ])
   if (!user) throw new Error('Not authenticated')
-
-  const game = await dbGetGame(supabase, gameId)
   if (!game) throw new Error('Game not found')
   if (game.status !== 'active') throw new Error('Game is not active')
 
@@ -63,6 +75,7 @@ export async function authorizeActiveGameMutation(
     .maybeSingle()
 
   if (!membership) throw new Error('Not a group member')
+  if (playerIds.some((id) => !seated.has(id))) throw new Error('Player not in game')
 
   // Return the authenticated user's Supabase client so every mutation is
   // still gated by RLS (migration 017 grants insert/update/delete on
@@ -76,18 +89,19 @@ export async function authorizeActiveGameMutation(
   }
 }
 
-export async function assertPlayerInActiveGame(
+/** Which of these players sit at the table. */
+export async function seatedAmong(
   db: SupabaseClient,
   gameId: string,
-  playerId: string,
-): Promise<void> {
+  playerIds: string[],
+): Promise<Set<string>> {
+  if (playerIds.length === 0) return new Set()
   const { data, error } = await db
     .from('game_players')
-    .select('id')
+    .select('player_id')
     .eq('game_id', gameId)
-    .eq('player_id', playerId)
-    .maybeSingle()
+    .in('player_id', [...new Set(playerIds)])
 
   if (error) throw error
-  if (!data) throw new Error('Player not in game')
+  return new Set((data ?? []).map((row) => row.player_id as string))
 }

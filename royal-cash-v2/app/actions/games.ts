@@ -17,6 +17,7 @@ import {
 import { createPlayer as dbCreatePlayer } from '@/lib/db/players'
 import {
   addBuyIn as dbAddBuyIn,
+  addBuyIns as dbAddBuyIns,
   getGameBuyIns as dbGetGameBuyIns,
   removeLatestBuyIn,
 } from '@/lib/db/buy-ins'
@@ -30,11 +31,11 @@ import {
 } from '@/lib/db/cashouts'
 import { saveGameResults as dbSaveGameResults, getGameResults } from '@/lib/db/results'
 import { applyGameStats } from '@/lib/db/stats'
-import { addGameEvent } from '@/lib/db/game-events'
+import { addGameEvent, addGameEvents } from '@/lib/db/game-events'
 import {
-  assertPlayerInActiveGame,
   assertGroupMember,
   authorizeActiveGameMutation,
+  seatedAmong,
 } from '@/lib/server/authorize-game'
 import { dateOfNight, isMerged, loadEvening, settleAfterClose, settleAfterReopen } from '@/lib/server/evening'
 import { getNight } from '@/lib/db/night'
@@ -57,22 +58,19 @@ import type {
 } from '@/lib/domain/types'
 
 /**
- * Purge the client Router Cache for a game's screens.
+ * The actions of an open table do not call revalidatePath, on purpose.
  *
- * Back/forward navigation deliberately reuses its cached entry — the docs
- * for `staleTimes` call this out: it "doesn't change back/forward caching
- * behavior to prevent layout shift and to prevent losing the browser scroll
- * position". So without an explicit revalidate, tapping "close game" and
- * then going back re-renders the table from the payload captured *before*
- * the mutation: a cashed-out player comes back ungreyed, a buy-in vanishes.
+ * Revalidating makes the reply carry a full render of the page the person is
+ * on. The table keeps its own state and never reads that render, so it only
+ * cost time: nine more queries for every buy-in, with the next action waiting
+ * in line. It was also what broke the screen: a phone that left the app while
+ * the render was still arriving came back to half a page, and React shows the
+ * error screen for that.
  *
- * The realtime hook eventually corrects it (8-30s), which is why this only
- * ever looked like a fast-navigation glitch.
+ * What it was there for, going back to a table kept in memory from before the
+ * change, is handled where it happens: see hooks/use-kept-table.ts and
+ * hooks/use-fresh-on-return.ts.
  */
-function revalidateGame(groupId: string, gameId: string): void {
-  revalidatePath(`/groups/${groupId}/games/${gameId}`)
-  revalidatePath(`/groups/${groupId}/games/${gameId}/close`)
-}
 
 const MAX_GAME_NAME_LENGTH = 80
 const MAX_EXPENSE_DESCRIPTION_LENGTH = 120
@@ -130,14 +128,13 @@ export async function createGameAction(
     ),
   )
 
-  for (const playerId of playerIds) {
-    await dbAddBuyIn(supabase, game.id, playerId, defaultBuyIn, user.id)
-    await addGameEvent(supabase, game.id, 'buy_in_added', user.id, {
-      playerId,
-      amount: defaultBuyIn,
-      description: 'כניסה ראשונית',
-    })
-  }
+  const first = playerIds.map((playerId) => ({
+    playerId,
+    amount: defaultBuyIn,
+    description: 'כניסה ראשונית',
+  }))
+  await dbAddBuyIns(supabase, game.id, user.id, first)
+  await addGameEvents(supabase, game.id, 'buy_in_added', user.id, first)
 
   // The home and the group page list active games.
   revalidatePath(`/groups/${groupId}`)
@@ -166,9 +163,6 @@ export async function renameGameAction(
     .update({ name: trimmed })
     .eq('id', gameId)
   if (error) throw error
-
-  revalidatePath(`/groups/${game.group_id}`)
-  revalidateGame(game.group_id, gameId)
 }
 
 // Client-generated row ids so optimistic rows and their persisted/refetched
@@ -187,7 +181,7 @@ export async function addPlayerToGameAction(
   buyInAmount: number,
   ids?: BuyInClientIds,
 ): Promise<AddPlayerToGameResult> {
-  const { userId, db, game } = await authorizeActiveGameMutation(gameId)
+  const { userId, db } = await authorizeActiveGameMutation(gameId)
 
   await dbAddGamePlayer(db, gameId, playerId)
 
@@ -207,12 +201,65 @@ export async function addPlayerToGameAction(
       description: 'הצטרפות למשחק',
       id: ids?.eventId,
     })
-    revalidateGame(game.group_id, gameId)
     return { buyIn, event }
   }
 
-  revalidateGame(game.group_id, gameId)
   return { buyIn: null, event: null }
+}
+
+export type SeatPlayersResult = { buyIns: BuyIn[]; events: GameEvent[] }
+
+/**
+ * Seats players with their first buy-in, all in one go.
+ *
+ * Seating them one by one meant one action per player, and actions wait for
+ * each other. Safe to send twice: whoever already has a buy-in is skipped, so
+ * a phone that never saw the answer can ask again.
+ */
+export async function seatPlayersAction(
+  gameId: string,
+  seats: { playerId: string; buyInId: string; eventId: string }[],
+  buyInAmount: number,
+): Promise<SeatPlayersResult> {
+  if (!Number.isInteger(buyInAmount) || buyInAmount <= 0) {
+    throw new Error('Invalid buy-in amount')
+  }
+  const playerIds = seats.map((seat) => seat.playerId)
+  if (new Set(playerIds).size !== playerIds.length) throw new Error('Duplicate player')
+  if (seats.length === 0) return { buyIns: [], events: [] }
+
+  const { userId, db } = await authorizeActiveGameMutation(gameId)
+  const [seated, { data: paid, error }] = await Promise.all([
+    seatedAmong(db, gameId, playerIds),
+    db.from('buy_ins').select('player_id').eq('game_id', gameId).in('player_id', playerIds),
+  ])
+  if (error) throw error
+
+  const newcomers = playerIds.filter((id) => !seated.has(id))
+  if (newcomers.length > 0) {
+    const { error: seatError } = await db
+      .from('game_players')
+      .insert(newcomers.map((id) => ({ game_id: gameId, player_id: id, is_manager: false })))
+    if (seatError) throw seatError
+  }
+
+  const alreadyIn = new Set((paid ?? []).map((row) => row.player_id as string))
+  const rows = seats
+    .filter((seat) => !alreadyIn.has(seat.playerId))
+    .map((seat) => ({
+      ...seat,
+      amount: buyInAmount,
+      description: 'הצטרפות למשחק',
+    }))
+  const buyIns = await dbAddBuyIns(db, gameId, userId, rows.map((r) => ({ ...r, id: r.buyInId })))
+  const events = await addGameEvents(
+    db,
+    gameId,
+    'buy_in_added',
+    userId,
+    rows.map((r) => ({ ...r, id: r.eventId })),
+  )
+  return { buyIns, events }
 }
 
 export type AddNewPlayerToGameResult = {
@@ -249,7 +296,10 @@ export async function addNewPlayerToGameAction(
     options.playerId,
   )
 
-  await dbAddGamePlayer(db, gameId, player.id)
+  // Seated already when this is the second copy of a request.
+  if (!(await seatedAmong(db, gameId, options.playerId ? [player.id] : [])).has(player.id)) {
+    await dbAddGamePlayer(db, gameId, player.id)
+  }
 
   if (options.initialBuyIn > 0) {
     const buyIn = await dbAddBuyIn(
@@ -267,11 +317,9 @@ export async function addNewPlayerToGameAction(
       description: 'הצטרפות למשחק',
       id: options.eventId,
     })
-    revalidateGame(groupId, gameId)
     return { player, buyIn, event }
   }
 
-  revalidateGame(groupId, gameId)
   return { player, buyIn: null, event: null }
 }
 
@@ -314,8 +362,7 @@ export async function removePlayerFromGameAction(
   gameId: string,
   playerId: string,
 ): Promise<{ success: true } | { success: false; error: 'has_expenses' }> {
-  const { userId, db, game } = await authorizeActiveGameMutation(gameId)
-  await assertPlayerInActiveGame(db, gameId, playerId)
+  const { userId, db } = await authorizeActiveGameMutation(gameId, [playerId])
 
   if (await playerHasGameExpenses(db, gameId, playerId)) {
     return { success: false, error: 'has_expenses' }
@@ -336,7 +383,6 @@ export async function removePlayerFromGameAction(
     description: 'הוסר מהשולחן',
   })
 
-  revalidateGame(game.group_id, gameId)
   return { success: true }
 }
 
@@ -357,8 +403,7 @@ export async function addBuyInAction(
     throw new Error('Note too long')
   }
 
-  const { userId, db, game } = await authorizeActiveGameMutation(gameId)
-  await assertPlayerInActiveGame(db, gameId, playerId)
+  const { userId, db } = await authorizeActiveGameMutation(gameId, [playerId])
 
   const buyIn = await dbAddBuyIn(
     db,
@@ -377,7 +422,6 @@ export async function addBuyInAction(
     id: ids?.eventId,
   })
 
-  revalidateGame(game.group_id, gameId)
   return { buyIn, event }
 }
 
@@ -402,8 +446,7 @@ export async function removeDefaultBuyInAction(
   playerId: string,
   defaultAmount: number,
 ): Promise<RemoveDefaultBuyInResult | null> {
-  const { userId, db, game } = await authorizeActiveGameMutation(gameId)
-  await assertPlayerInActiveGame(db, gameId, playerId)
+  const { userId, db } = await authorizeActiveGameMutation(gameId, [playerId])
 
   const removed = await removeLatestBuyIn(
     db,
@@ -440,7 +483,6 @@ export async function removeDefaultBuyInAction(
       userId,
       { playerId, description: 'הוסר מהשולחן' },
     )
-    revalidateGame(game.group_id, gameId)
     return {
       removedBuyIn: removed,
       removeEvent,
@@ -448,7 +490,6 @@ export async function removeDefaultBuyInAction(
     }
   }
 
-  revalidateGame(game.group_id, gameId)
   return { removedBuyIn: removed, removeEvent }
 }
 
@@ -463,11 +504,7 @@ export async function setPlayerBuyInCountAction(
 ): Promise<void> {
   if (targetCount < 0) return
 
-  // No revalidate here on purpose: every mutating path below delegates to
-  // addBuyInAction / removeDefaultBuyInAction / removePlayerFromGameAction,
-  // and each of those purges the cache itself.
-  const { db } = await authorizeActiveGameMutation(gameId)
-  await assertPlayerInActiveGame(db, gameId, playerId)
+  const { userId, db } = await authorizeActiveGameMutation(gameId, [playerId])
 
   const { data: buyIns, error } = await db
     .from('buy_ins')
@@ -483,9 +520,13 @@ export async function setPlayerBuyInCountAction(
   const diff = targetCount - currentCount
 
   if (diff > 0) {
-    for (let i = 0; i < diff; i++) {
-      await addBuyInAction(gameId, playerId, defaultAmount, undefined, addIds?.[i])
-    }
+    const rows = Array.from({ length: diff }, (_, i) => ({
+      playerId,
+      amount: defaultAmount,
+      ids: addIds?.[i],
+    }))
+    await dbAddBuyIns(db, gameId, userId, rows.map((r) => ({ ...r, id: r.ids?.buyInId })))
+    await addGameEvents(db, gameId, 'buy_in_added', userId, rows.map((r) => ({ ...r, id: r.ids?.eventId })))
   } else if (diff < 0) {
     for (let i = 0; i < Math.abs(diff); i++) {
       await removeDefaultBuyInAction(gameId, playerId, defaultAmount)
@@ -509,7 +550,7 @@ export async function removeBuyInAction(
   gameId: string,
   buyInId: string,
 ): Promise<RemoveDefaultBuyInResult | null> {
-  const { userId, db, game } = await authorizeActiveGameMutation(gameId)
+  const { userId, db } = await authorizeActiveGameMutation(gameId)
 
   const { data: target, error: selectError } = await db
     .from('buy_ins')
@@ -557,7 +598,6 @@ export async function removeBuyInAction(
       userId,
       { playerId, description: 'הוסר מהשולחן' },
     )
-    revalidateGame(game.group_id, gameId)
     return {
       removedBuyIn: target,
       removeEvent,
@@ -565,7 +605,6 @@ export async function removeBuyInAction(
     }
   }
 
-  revalidateGame(game.group_id, gameId)
   return { removedBuyIn: target, removeEvent }
 }
 
@@ -580,21 +619,16 @@ export async function setCashOutAction(
   if (!Number.isInteger(amount) || amount < 0) {
     throw new Error('Invalid cash-out amount')
   }
-  const { userId, db, game } = await authorizeActiveGameMutation(gameId)
-  await assertPlayerInActiveGame(db, gameId, playerId)
-  const cashOut = await dbUpsertCashOut(db, gameId, playerId, amount, userId)
-  revalidateGame(game.group_id, gameId)
-  return cashOut
+  const { userId, db } = await authorizeActiveGameMutation(gameId, [playerId])
+  return dbUpsertCashOut(db, gameId, playerId, amount, userId)
 }
 
 export async function clearCashOutAction(
   gameId: string,
   playerId: string,
 ): Promise<void> {
-  const { db, game } = await authorizeActiveGameMutation(gameId)
-  await assertPlayerInActiveGame(db, gameId, playerId)
+  const { db } = await authorizeActiveGameMutation(gameId, [playerId])
   await dbDeleteCashOut(db, gameId, playerId)
-  revalidateGame(game.group_id, gameId)
 }
 
 // Set who is responsible for the money. Empty list = everyone may manage.
@@ -603,9 +637,8 @@ export async function setGameManagersAction(
   gameId: string,
   managerPlayerIds: string[],
 ): Promise<void> {
-  const { db, game } = await authorizeActiveGameMutation(gameId)
+  const { db } = await authorizeActiveGameMutation(gameId)
   await dbSetGameManagers(db, gameId, managerPlayerIds)
-  revalidateGame(game.group_id, gameId)
 }
 
 /**
@@ -653,7 +686,6 @@ export async function setSeatOrderAction(
   const payload = data as { success?: boolean; error?: string } | null
   if (payload?.error) throw new Error(payload.error)
 
-  revalidateGame(game.group_id, gameId)
 }
 
 export type AddExpenseResult = {
@@ -722,12 +754,10 @@ export async function addExpenseAction(
     participants,
   )
 
-  const { userId, db, game } = await authorizeActiveGameMutation(gameId)
-  await assertPlayerInActiveGame(db, gameId, paidByPlayerId)
-
-  for (const participant of participants) {
-    await assertPlayerInActiveGame(db, gameId, participant.playerId)
-  }
+  const { userId, db } = await authorizeActiveGameMutation(gameId, [
+    paidByPlayerId,
+    ...participants.map((p) => p.playerId),
+  ])
 
   const { expense, participants: insertedParticipants } = await dbAddExpense(
     db,
@@ -746,7 +776,6 @@ export async function addExpenseAction(
     description: trimmedDescription || undefined,
   })
 
-  revalidateGame(game.group_id, gameId)
   return { expense, participants: insertedParticipants, event }
 }
 
@@ -783,7 +812,7 @@ export async function updateExpenseAction(
   // Front-door gate: game exists, is active, caller is a member. The RPC
   // re-checks all of it against the expense's own game, so this is defense
   // in depth rather than the only guard.
-  const { db, game } = await authorizeActiveGameMutation(gameId)
+  const { db } = await authorizeActiveGameMutation(gameId)
 
   const { data, error } = await db.rpc('update_expense_atomic', {
     p_expense_id: expenseId,
@@ -820,13 +849,11 @@ export async function updateExpenseAction(
   if (!payload?.success || !payload.expense || !payload.event) {
     throw new Error('expense_update_failed')
   }
-  // The expense id is the caller's; make sure it really belongs to the
-  // game whose cache we are about to revalidate.
+  // The expense id is the caller's; make sure it really belongs to this game.
   if (payload.expense.game_id !== gameId) {
     throw new Error('expense_not_in_game')
   }
 
-  revalidateGame(game.group_id, gameId)
   return {
     expense: payload.expense,
     participants: payload.participants ?? [],
@@ -846,7 +873,7 @@ export async function deleteExpenseAction(
   gameId: string,
   expenseId: string,
 ): Promise<DeleteExpenseResult> {
-  const { db, game } = await authorizeActiveGameMutation(gameId)
+  const { db } = await authorizeActiveGameMutation(gameId)
 
   const { data, error } = await db.rpc('delete_expense_atomic', {
     p_expense_id: expenseId,
@@ -869,7 +896,6 @@ export async function deleteExpenseAction(
   if (payload?.error) throw new Error(payload.error)
   if (!payload?.success) throw new Error('expense_delete_failed')
 
-  revalidateGame(game.group_id, gameId)
   return { event: payload.event ?? null }
 }
 
@@ -878,10 +904,25 @@ export async function closeGameAction(
   cashOuts: { playerId: string; amount: number }[],
 ): Promise<void> {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  // Recompute everything from the database — never trust client-supplied
+  // results or settlements. The close client sends only cash-out amounts.
+  // All of it is read at once; nothing is used before the checks below.
+  const [
+    {
+      data: { user },
+    },
+    game,
+    rosterPlayers,
+    buyIns,
+    { expenses, participants },
+  ] = await Promise.all([
+    supabase.auth.getUser(),
+    dbGetGame(supabase, gameId),
+    getGameRosterPlayers(supabase, gameId),
+    dbGetGameBuyIns(supabase, gameId),
+    dbGetGameExpensesWithParticipants(supabase, gameId),
+  ])
   if (!user) throw new Error('Not authenticated')
-
-  const game = await dbGetGame(supabase, gameId)
   if (!game) throw new Error('Game not found')
 
   await assertGroupMember(supabase, game.group_id, user.id)
@@ -894,11 +935,7 @@ export async function closeGameAction(
   // "Game is not active".
   if (game.status === 'closed') {
     const existingResults = await getGameResults(supabase, gameId)
-    if (existingResults.length > 0) {
-      revalidatePath(`/groups/${game.group_id}`)
-      revalidatePath(`/groups/${game.group_id}/games/${gameId}/results`)
-      return
-    }
+    if (existingResults.length > 0) return
     // Status='closed' with no results is an inconsistent state. Fall
     // through and let the RPC (or fallback writes) recover by writing
     // the results that were missed.
@@ -916,14 +953,6 @@ export async function closeGameAction(
       throw new Error('Invalid cash-out amount')
     }
   }
-
-  // Recompute everything from the database — never trust client-supplied
-  // results or settlements. The close client sends only cash-out amounts.
-  const [rosterPlayers, buyIns, { expenses, participants }] = await Promise.all([
-    getGameRosterPlayers(supabase, gameId),
-    dbGetGameBuyIns(supabase, gameId),
-    dbGetGameExpensesWithParticipants(supabase, gameId),
-  ])
 
   // Same roster as the close screen: roster players with at least one buy-in.
   const rosterIds = rosterPlayers
@@ -1037,21 +1066,17 @@ export async function closeGameAction(
     await dbCloseGame(supabase, gameId)
   }
 
-  const closedGame = await dbGetGame(supabase, gameId)
-  if (closedGame?.status !== 'closed') {
-    throw new Error('close_failed')
-  }
-
-  const savedResults = await getGameResults(supabase, gameId)
-  if (savedResults.length === 0) {
+  const [closedGame, savedResults] = await Promise.all([
+    dbGetGame(supabase, gameId),
+    getGameResults(supabase, gameId),
+  ])
+  if (closedGame?.status !== 'closed' || savedResults.length === 0) {
     throw new Error('close_failed')
   }
 
   await settleAfterClose(supabase, game)
-
-  revalidatePath(`/groups/${game.group_id}`)
-  revalidatePath(`/groups/${game.group_id}/games/${gameId}`)
-  revalidatePath(`/groups/${game.group_id}/games/${gameId}/results`)
+  // No revalidatePath, as for the open table: the screen moves on to the
+  // results, which are read fresh, so rendering this form again is a waste.
 }
 
 // Undo a close so the cash-out amounts can be corrected. Only possible while
@@ -1172,14 +1197,16 @@ export async function finalizeGameAction(
   groupId: string,
 ): Promise<'saved' | 'waits'> {
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const [
+    {
+      data: { user },
+    },
+    game,
+  ] = await Promise.all([supabase.auth.getUser(), dbGetGame(supabase, gameId)])
   if (!user) throw new Error('Not authenticated')
 
   await assertGroupMember(supabase, groupId, user.id)
 
-  const game = await dbGetGame(supabase, gameId)
   if (!game) throw new Error('Game not found')
   if (game.group_id !== groupId) throw new Error('Invalid group')
   if (game.status !== 'closed') throw new Error('Game is not closed yet')

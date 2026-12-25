@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { alreadySaved } from '@/lib/db/already-saved'
 import type { BuyIn } from '@/lib/domain/types'
 
 export async function getGameBuyIns(
@@ -40,8 +41,38 @@ export async function addBuyIn(
     .select()
     .single()
 
-  if (error) throw error
+  if (error) {
+    const saved = await alreadySaved<BuyIn>(supabase, 'buy_ins', error, { id, game_id: gameId, player_id: playerId, amount })
+    if (saved) return saved
+    throw error
+  }
   return data
+}
+
+/** Several buy-ins in one write. The ids are made by the client, as in addBuyIn. */
+export async function addBuyIns(
+  supabase: SupabaseClient,
+  gameId: string,
+  createdBy: string,
+  rows: { id?: string; playerId: string; amount: number }[],
+): Promise<BuyIn[]> {
+  if (rows.length === 0) return []
+  const { data, error } = await supabase
+    .from('buy_ins')
+    .insert(
+      rows.map((row) => ({
+        id: row.id ?? crypto.randomUUID(),
+        game_id: gameId,
+        player_id: row.playerId,
+        amount: row.amount,
+        created_by: createdBy,
+        note: null,
+      })),
+    )
+    .select()
+
+  if (error) throw error
+  return data ?? []
 }
 
 export async function removeLatestBuyIn(

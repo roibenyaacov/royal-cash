@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getGame, getGameRosterPlayers, getGamePlayers } from '@/lib/db/games'
@@ -79,6 +80,7 @@ export default async function ActiveGamePage({
 
   return (
     <ActiveGameClient
+      renderId={randomUUID()}
       groupId={groupId}
       gameId={gameId}
       initialGame={game}

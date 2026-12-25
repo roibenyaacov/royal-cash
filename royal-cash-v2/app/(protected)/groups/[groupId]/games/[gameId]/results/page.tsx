@@ -39,16 +39,29 @@ export default async function ResultsPage({
 
   // With another game of the same evening closed, who pays whom is worked out
   // for both together. A game not saved yet goes straight to that summary.
-  const inEvening = game.status === 'closed' && isMerged(await loadEvening(supabase, game).catch(() => []))
+  // Resolve names for every player referenced here — including one-night
+  // temporary players (is_active = false), which getGroupPlayers would drop,
+  // leaving raw UUIDs in the results/settlements list.
+  const referencedIds = Array.from(
+    new Set([
+      ...results.map((r) => r.player_id),
+      ...settlements.flatMap((s) => [s.from_player_id, s.to_player_id]),
+    ]),
+  )
+  const closed = game.status === 'closed'
+  // Read together; one after another they were most of the wait here.
+  const [evening, night, allPlayers] = await Promise.all([
+    closed ? loadEvening(supabase, game).catch(() => []) : [],
+    closed && !game.finalized_at ? getNight(supabase, game).catch(() => []) : [],
+    game.kind === 'tournament' ? [] : getPlayersByIds(supabase, referencedIds),
+  ])
+  const inEvening = closed && isMerged(evening)
   if (inEvening && !game.finalized_at && !own) {
     redirect(`/groups/${groupId}/games/${gameId}/evening`)
   }
 
   // The others are not closed yet: who pays whom waits for the whole evening.
-  const waiting =
-    game.status === 'closed' &&
-    !game.finalized_at &&
-    awaitsOthers(await getNight(supabase, game).catch(() => []), gameId)
+  const waiting = closed && !game.finalized_at && awaitsOthers(night, gameId)
 
   if (game.kind === 'tournament') {
     const [{ state, players }, events, { expenses }] = await Promise.all([
@@ -69,17 +82,6 @@ export default async function ResultsPage({
       />
     )
   }
-
-  // Resolve names for every player referenced here — including one-night
-  // temporary players (is_active = false), which getGroupPlayers would drop,
-  // leaving raw UUIDs in the results/settlements list.
-  const referencedIds = Array.from(
-    new Set([
-      ...results.map((r) => r.player_id),
-      ...settlements.flatMap((s) => [s.from_player_id, s.to_player_id]),
-    ]),
-  )
-  const allPlayers = await getPlayersByIds(supabase, referencedIds)
 
   // Only send back to the close form when the game is still open *and* has
   // no saved results. After a successful close, RSC cache can briefly still

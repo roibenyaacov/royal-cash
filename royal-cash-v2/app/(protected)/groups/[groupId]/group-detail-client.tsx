@@ -20,6 +20,7 @@ import { toNightGames } from '@/lib/db/night'
 import { WinPodium } from '@/components/groups/win-podium'
 import { Loading } from '@/components/ui/loading'
 import { createPlayerAction } from '@/app/actions/players'
+import { useFreshOnReturn } from '@/hooks/use-fresh-on-return'
 import { generateGroupInviteLink } from '@/app/actions/invites'
 import { getGroupInviteUrl } from '@/lib/site-url'
 import { formatHour } from '@/lib/tournament/clock'
@@ -50,6 +51,8 @@ function formatGameDate(iso: string, locale: Locale): string {
 interface GroupDetailClientProps {
   groupId: string
   group: Group
+  /** New in every server render; see useFreshOnReturn. */
+  renderId: string
   initialPlayers: Player[]
   initialGames: Game[]
   /** Where each open tournament stands, by game id. */
@@ -65,6 +68,7 @@ interface GroupDetailClientProps {
 }
 
 export default function GroupDetailClient({
+  renderId,
   groupId,
   group: initialGroup,
   initialPlayers,
@@ -82,6 +86,13 @@ export default function GroupDetailClient({
   const [group, setGroup] = useState<Group>(initialGroup)
   const [showSettings, setShowSettings] = useState(false)
   const [players, setPlayers] = useState<Player[]>(initialPlayers)
+  // A refresh brings a new list, with whoever was added at the table.
+  const [seenPlayers, setSeenPlayers] = useState(initialPlayers)
+  if (seenPlayers !== initialPlayers) {
+    setSeenPlayers(initialPlayers)
+    setPlayers(initialPlayers)
+  }
+  useFreshOnReturn(renderId)
   const [showAddPlayer, setShowAddPlayer] = useState(false)
   const [playerName, setPlayerName] = useState('')
   const [saving, setSaving] = useState(false)

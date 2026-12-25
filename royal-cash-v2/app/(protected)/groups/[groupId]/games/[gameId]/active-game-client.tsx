@@ -3,6 +3,7 @@
 import {
   useState,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useOptimistic,
@@ -27,10 +28,11 @@ import { getGameCashOuts } from '@/lib/db/cashouts'
 import { getGameExpensesWithParticipants } from '@/lib/db/expenses'
 import { getGameEvents } from '@/lib/db/game-events'
 import { useGameRealtime } from '@/hooks/use-game-realtime'
+import { useKeep, useKeptTable } from '@/hooks/use-kept-table'
+import { sendAgainIfLost } from '@/lib/net/connection'
 import { calcPlayerBuyIns } from '@/lib/calculations/buy-ins'
 import {
   addDefaultBuyInAction,
-  removeDefaultBuyInAction,
   setPlayerBuyInCountAction,
   addBuyInAction,
   removeBuyInAction,
@@ -42,7 +44,7 @@ import {
   addExpenseAction,
   updateExpenseAction,
   deleteExpenseAction,
-  addPlayerToGameAction,
+  seatPlayersAction,
   addNewPlayerToGameAction,
   deleteGameAction,
 } from '@/app/actions/games'
@@ -62,6 +64,8 @@ import type {
 } from '@/lib/domain/types'
 
 interface ActiveGameClientProps {
+  /** New in every server render; see useKeptTable. */
+  renderId: string
   groupId: string
   gameId: string
   initialGame: Game
@@ -308,6 +312,7 @@ function getExpenseErrorMessage(err: unknown, fallback: string, t: TranslationDi
 }
 
 export default function ActiveGameClient({
+  renderId,
   groupId,
   gameId,
   initialGame,
@@ -324,8 +329,9 @@ export default function ActiveGameClient({
 }: ActiveGameClientProps) {
   const { t, dir } = useLocale()
   const router = useRouter()
-  const [game, setGame] = useState<Game>(initialGame)
-  const [serverState, setServerState] = useState<ServerState>({
+  const { initial: kept, again, keep } = useKeptTable<{ game: Game; state: ServerState }>(renderId)
+  const [game, setGame] = useState<Game>(kept?.game ?? initialGame)
+  const [serverState, setServerState] = useState<ServerState>(kept?.state ?? {
     players: initialPlayers,
     allGroupPlayers: initialAllGroupPlayers,
     managerPlayerIds: initialManagerPlayerIds,
@@ -335,6 +341,7 @@ export default function ActiveGameClient({
     expenseParticipants: initialExpenseParticipants,
     events: initialEvents,
   })
+  useKeep(keep, { game, state: serverState })
   const [optimisticState, applyOptimistic] = useOptimistic(
     serverState,
     optimisticReducer,
@@ -342,6 +349,7 @@ export default function ActiveGameClient({
   // Pending flag gates the close button: leaving the table mid-write would
   // hand the close screen a pot that is still missing the last buy-ins.
   const [mutating, startTransition] = useTransition()
+  const [closing, startClosing] = useTransition()
 
   const [showExpense, setShowExpense] = useState(false)
   const [showExpenseList, setShowExpenseList] = useState(false)
@@ -381,52 +389,81 @@ export default function ActiveGameClient({
   const leaving = useRef(false)
 
   // Realtime + slow polling refreshes the authoritative serverState.
+  const lastFetch = useRef(0)
+  // Goes up with every write the server confirmed.
+  const writes = useRef(0)
+  const confirm = useCallback((update: (prev: ServerState) => ServerState) => {
+    writes.current++
+    setServerState(update)
+  }, [])
+
   const fetchData = useCallback(async () => {
     const supabase = createClient()
+    const turn = ++lastFetch.current
     try {
-      const [
-        gameData,
-        gamePlayersData,
-        rosterPlayers,
-        allPlayers,
-        buyInsData,
-        cashOutsData,
-        { expenses: expensesData, participants },
-        eventsData,
-      ] = await Promise.all([
-        getGame(supabase, gameId),
-        getGamePlayers(supabase, gameId),
-        getGameRosterPlayers(supabase, gameId),
-        getGroupPlayers(supabase, groupId),
-        getGameBuyIns(supabase, gameId),
-        getGameCashOuts(supabase, gameId),
-        getGameExpensesWithParticipants(supabase, gameId),
-        getGameEvents(supabase, gameId).catch(() => [] as GameEvent[]),
-      ])
+      // Again if a buy-in was saved while the answer was on its way: showing
+      // that answer would take the buy-in off the table for a moment.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const writesBefore = writes.current
+        const [
+          gameData,
+          gamePlayersData,
+          rosterPlayers,
+          allPlayers,
+          buyInsData,
+          cashOutsData,
+          { expenses: expensesData, participants },
+          eventsData,
+        ] = await Promise.all([
+          getGame(supabase, gameId),
+          getGamePlayers(supabase, gameId),
+          getGameRosterPlayers(supabase, gameId),
+          getGroupPlayers(supabase, groupId),
+          getGameBuyIns(supabase, gameId),
+          getGameCashOuts(supabase, gameId),
+          getGameExpensesWithParticipants(supabase, gameId),
+          getGameEvents(supabase, gameId).catch(() => [] as GameEvent[]),
+        ])
 
-      if (gameData) setGame(gameData)
-      else if (!leaving.current && (await isGameGone(supabase, gameId))) {
-        setGone(true)
+        if (gameData) setGame(gameData)
+        else if (!leaving.current && (await isGameGone(supabase, gameId))) {
+          setGone(true)
+          return
+        }
+        // Closed, here or on another phone: the results are the screen to be on.
+        if (gameData && gameData.status !== 'active' && !leaving.current) {
+          leaving.current = true
+          router.replace(`/groups/${groupId}/games/${gameId}/results`)
+          return
+        }
+        // A newer read is on its way.
+        if (turn !== lastFetch.current) return
+        if (writesBefore !== writes.current) continue
+        setServerState({
+          players: rosterPlayers,
+          allGroupPlayers: allPlayers,
+          managerPlayerIds: gamePlayersData
+            .filter((gp) => gp.is_manager)
+            .map((gp) => gp.player_id),
+          buyIns: buyInsData,
+          cashOuts: cashOutsData,
+          expenses: expensesData,
+          expenseParticipants: participants,
+          events: eventsData,
+        })
         return
       }
-      setServerState({
-        players: rosterPlayers,
-        allGroupPlayers: allPlayers,
-        managerPlayerIds: gamePlayersData
-          .filter((gp) => gp.is_manager)
-          .map((gp) => gp.player_id),
-        buyIns: buyInsData,
-        cashOuts: cashOutsData,
-        expenses: expensesData,
-        expenseParticipants: participants,
-        events: eventsData,
-      })
     } catch (err) {
       console.error('Failed to refresh game:', err)
     }
-  }, [gameId, groupId])
+  }, [gameId, groupId, router])
 
-  useGameRealtime(gone ? null : gameId, fetchData)
+  useGameRealtime(gone ? null : gameId, fetchData, { refreshOnMount: again })
+
+  // So that closing the game answers the tap at once.
+  useEffect(() => {
+    router.prefetch(`/groups/${groupId}/games/${gameId}/close`)
+  }, [router, groupId, gameId])
 
   const visiblePlayers = useMemo(
     () => players.filter((p) => calcPlayerBuyIns(buyIns, p.id) > 0),
@@ -531,13 +568,13 @@ export default function ActiveGameClient({
         events: [optimisticEvent],
       })
       try {
-        const { buyIn, event } = await addDefaultBuyInAction(
-          gameId,
-          playerId,
-          game.default_buy_in,
-          { buyInId, eventId },
+        const { buyIn, event } = await sendAgainIfLost(() =>
+          addDefaultBuyInAction(gameId, playerId, game.default_buy_in, {
+            buyInId,
+            eventId,
+          }),
         )
-        setServerState((prev) => ({
+        confirm((prev) => ({
           ...prev,
           buyIns: appendUnique(prev.buyIns, buyIn),
           events: prependUnique(prev.events, event),
@@ -602,13 +639,12 @@ export default function ActiveGameClient({
       })
 
       try {
-        const result = await removeDefaultBuyInAction(
-          gameId,
-          playerId,
-          game.default_buy_in,
+        // By id, so that sending it twice can't take off two buy-ins.
+        const result = await sendAgainIfLost(() =>
+          removeBuyInAction(gameId, targetBuyIn.id),
         )
-        if (!result) return
-        setServerState((prev) => {
+        if (!result) return void fetchData()
+        confirm((prev) => {
           const eventsAfterRemove = prependUnique(prev.events, result.removeEvent)
           const events = result.playerRemoved
             ? prependUnique(eventsAfterRemove, result.playerRemoved.event)
@@ -799,7 +835,7 @@ export default function ActiveGameClient({
           splitType,
           participants,
         )
-        setServerState((prev) => {
+        confirm((prev) => {
           const participantIds = new Set(
             prev.expenseParticipants.map((p) => p.id),
           )
@@ -882,7 +918,7 @@ export default function ActiveGameClient({
           splitType,
           participants,
         )
-        setServerState((prev) => ({
+        confirm((prev) => ({
           ...prev,
           expenses: prev.expenses.map((e) =>
             e.id === result.expense.id ? result.expense : e,
@@ -927,7 +963,7 @@ export default function ActiveGameClient({
 
       try {
         const result = await deleteExpenseAction(gameId, expenseId)
-        setServerState((prev) => ({
+        confirm((prev) => ({
           ...prev,
           expenses: prev.expenses.filter((e) => e.id !== expenseId),
           expenseParticipants: prev.expenseParticipants.filter(
@@ -945,81 +981,67 @@ export default function ActiveGameClient({
     })
   }
 
-  const handleAddExistingPlayer = (playerId: string, withBuyIn: boolean) => {
+  // Seat everyone who is actually here in one go: one action for all of them,
+  // since actions run one after another.
+  const handleAddExistingPlayers = (playerIds: string[]) => {
     setShowAddPlayer(false)
-
-    const player = optimisticState.allGroupPlayers.find(
-      (p) => p.id === playerId,
-    )
-    if (!player) return
-
     const nowIso = new Date().toISOString()
-    const buyInAmount = withBuyIn ? game.default_buy_in : 0
-    const buyInId = crypto.randomUUID()
-    const eventId = crypto.randomUUID()
+    const amount = game.default_buy_in
+    const seats = playerIds.flatMap((playerId) => {
+      const player = optimisticState.allGroupPlayers.find((p) => p.id === playerId)
+      return player
+        ? [{ player, playerId, buyInId: crypto.randomUUID(), eventId: crypto.randomUUID() }]
+        : []
+    })
+    if (seats.length === 0) return
 
-    const optimisticBuyIn: BuyIn | null =
-      buyInAmount > 0
-        ? {
+    startTransition(async () => {
+      for (const { player, playerId, buyInId, eventId } of seats) {
+        applyOptimistic({
+          type: 'add_existing_player',
+          player,
+          buyIn: {
             id: buyInId,
             game_id: gameId,
             player_id: playerId,
-            amount: buyInAmount,
+            amount,
             created_by: '',
             created_at: nowIso,
             note: null,
-          }
-        : null
-
-    const optimisticEvent: GameEvent | null =
-      buyInAmount > 0
-        ? {
+          },
+          event: {
             id: eventId,
             game_id: gameId,
             event_type: 'buy_in_added',
             player_id: playerId,
-            amount: buyInAmount,
+            amount,
             description: 'הצטרפות למשחק',
             created_by: '',
             created_at: nowIso,
-          }
-        : null
-
-    startTransition(async () => {
-      applyOptimistic({
-        type: 'add_existing_player',
-        player,
-        buyIn: optimisticBuyIn,
-        event: optimisticEvent,
-      })
-
+          },
+        })
+      }
       try {
-        const result = await addPlayerToGameAction(
-          gameId,
-          playerId,
-          buyInAmount,
-          { buyInId, eventId },
+        const result = await sendAgainIfLost(() =>
+          seatPlayersAction(
+            gameId,
+            seats.map(({ playerId, buyInId, eventId }) => ({ playerId, buyInId, eventId })),
+            amount,
+          ),
         )
-        setServerState((prev) => ({
+        confirm((prev) => ({
           ...prev,
-          players: appendUnique(prev.players, player),
-          buyIns: result.buyIn
-            ? appendUnique(prev.buyIns, result.buyIn)
-            : prev.buyIns,
-          events: result.event
-            ? prependUnique(prev.events, result.event)
-            : prev.events,
+          players: seats.reduce((list, seat) => appendUnique(list, seat.player), prev.players),
+          buyIns: result.buyIns.reduce(appendUnique, prev.buyIns),
+          events: result.events.reduce(prependUnique, prev.events),
         }))
+        // Someone was seated from another phone meanwhile.
+        if (result.buyIns.length < seats.length) void fetchData()
       } catch (err) {
-        console.error('Failed to add player:', err)
+        console.error('Failed to add players:', err)
         void fetchData()
       }
     })
-  }
-
-  // Seat everyone who is actually here in one go.
-  const handleAddExistingPlayers = (playerIds: string[]) => {
-    for (const id of playerIds) handleAddExistingPlayer(id, true)
   }
 
   const handleRenameGame = (name: string) => {
@@ -1114,14 +1136,16 @@ export default function ActiveGameClient({
       })
 
       try {
-        const result = await addNewPlayerToGameAction(groupId, gameId, trimmedName, {
-          addToGroup,
-          initialBuyIn: buyInAmount,
-          playerId: newPlayerId,
-          buyInId,
-          eventId,
-        })
-        setServerState((prev) => ({
+        const result = await sendAgainIfLost(() =>
+          addNewPlayerToGameAction(groupId, gameId, trimmedName, {
+            addToGroup,
+            initialBuyIn: buyInAmount,
+            playerId: newPlayerId,
+            buyInId,
+            eventId,
+          }),
+        )
+        confirm((prev) => ({
           ...prev,
           players: appendUnique(prev.players, result.player),
           allGroupPlayers: addToGroup
@@ -1177,14 +1201,13 @@ export default function ActiveGameClient({
         events: [optimisticEvent],
       })
       try {
-        const { buyIn, event } = await addBuyInAction(
-          gameId,
-          playerId,
-          amount,
-          undefined,
-          { buyInId, eventId },
+        const { buyIn, event } = await sendAgainIfLost(() =>
+          addBuyInAction(gameId, playerId, amount, undefined, {
+            buyInId,
+            eventId,
+          }),
         )
-        setServerState((prev) => ({
+        confirm((prev) => ({
           ...prev,
           buyIns: appendUnique(prev.buyIns, buyIn),
           events: prependUnique(prev.events, event),
@@ -1243,12 +1266,12 @@ export default function ActiveGameClient({
         playerRemovedEvent: optimisticPlayerRemovedEvent,
       })
       try {
-        const result = await removeBuyInAction(gameId, buyInId)
+        const result = await sendAgainIfLost(() => removeBuyInAction(gameId, buyInId))
         if (!result) {
           void fetchData()
           return
         }
-        setServerState((prev) => {
+        confirm((prev) => {
           const eventsAfterRemove = prependUnique(prev.events, result.removeEvent)
           const events = result.playerRemoved
             ? prependUnique(eventsAfterRemove, result.playerRemoved.event)
@@ -1279,8 +1302,8 @@ export default function ActiveGameClient({
     startTransition(async () => {
       applyOptimistic({ type: 'reorder_players', orderedIds: orderedPlayerIds })
       try {
-        await setSeatOrderAction(gameId, orderedPlayerIds)
-        setServerState((prev) => ({
+        await sendAgainIfLost(() => setSeatOrderAction(gameId, orderedPlayerIds))
+        confirm((prev) => ({
           ...prev,
           players: applyOrder(prev.players, orderedPlayerIds),
         }))
@@ -1312,8 +1335,8 @@ export default function ActiveGameClient({
     startTransition(async () => {
       applyOptimistic({ type: 'set_cash_out', cashOut: optimisticCashOut })
       try {
-        const cashOut = await setCashOutAction(gameId, playerId, amount)
-        setServerState((prev) => ({
+        const cashOut = await sendAgainIfLost(() => setCashOutAction(gameId, playerId, amount))
+        confirm((prev) => ({
           ...prev,
           cashOuts: [
             ...prev.cashOuts.filter((c) => c.player_id !== playerId),
@@ -1332,8 +1355,8 @@ export default function ActiveGameClient({
     startTransition(async () => {
       applyOptimistic({ type: 'clear_cash_out', playerId })
       try {
-        await clearCashOutAction(gameId, playerId)
-        setServerState((prev) => ({
+        await sendAgainIfLost(() => clearCashOutAction(gameId, playerId))
+        confirm((prev) => ({
           ...prev,
           cashOuts: prev.cashOuts.filter((c) => c.player_id !== playerId),
         }))
@@ -1351,14 +1374,14 @@ export default function ActiveGameClient({
       applyOptimistic({ type: 'set_managers', managerPlayerIds: nextManagerPlayerIds })
       try {
         await setGameManagersAction(gameId, nextManagerPlayerIds)
-        setServerState((prev) => ({
+        confirm((prev) => ({
           ...prev,
           managerPlayerIds: nextManagerPlayerIds,
         }))
       } catch (err) {
         console.error('Failed to update managers:', err)
         // Roll back to the last known server value, then resync.
-        setServerState((prev) => ({ ...prev, managerPlayerIds: previous }))
+        confirm((prev) => ({ ...prev, managerPlayerIds: previous }))
         void fetchData()
       }
     })
@@ -1502,10 +1525,12 @@ export default function ActiveGameClient({
             <Button
               fullWidth
               size="lg"
-              disabled={mutating}
-              onClick={() => router.push(`/groups/${groupId}/games/${gameId}/close`)}
+              disabled={mutating || closing}
+              onClick={() =>
+                startClosing(() => router.push(`/groups/${groupId}/games/${gameId}/close`))
+              }
             >
-              {mutating ? t.common.loading : t.game.closeGame}
+              {mutating || closing ? t.common.loading : t.game.closeGame}
             </Button>
             <Button
               variant="danger"

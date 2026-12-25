@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getGroup } from '@/lib/db/groups'
@@ -69,6 +70,7 @@ export default async function GroupDetailPage({
 
   return (
     <GroupDetailClient
+      renderId={randomUUID()}
       groupId={groupId}
       group={group}
       initialPlayers={players}

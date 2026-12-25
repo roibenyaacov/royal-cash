@@ -75,7 +75,12 @@ export function useGameRealtime(
       await bindRealtimeAuth()
       if (cancelled) return
 
-      let nextChannel = supabase.channel(`game:${gameId}`)
+      let nextChannel = supabase.channel(
+        // A name of its own: the table and the close screen follow the same
+        // game, and asking for a name still in use returns the old channel,
+        // which refuses new listeners. The screen then got no live updates.
+        `game:${gameId}:${crypto.randomUUID()}`,
+      )
 
       for (const table of REALTIME_TABLES) {
         nextChannel = nextChannel.on(
@@ -122,14 +127,25 @@ export function useGameRealtime(
       }
     })
 
+    // Back from another app: the socket was asleep and nothing arrived
+    // meanwhile, so ask now rather than at the next poll.
+    const onReturn = () => {
+      if (document.visibilityState === 'visible') scheduleRefresh()
+    }
+    document.addEventListener('visibilitychange', onReturn)
+    window.addEventListener('online', onReturn)
+
     // Start in fallback cadence; once the channel reports SUBSCRIBED we
     // switch to the healthy (slow) cadence.
     startPolling(FALLBACK_POLL_MS)
 
-    if (refreshOnMount) scheduleRefresh()
+    // Right away: the screen is waiting for it, and there is no burst to group.
+    if (refreshOnMount) onRefreshRef.current()
 
     return () => {
       cancelled = true
+      document.removeEventListener('visibilitychange', onReturn)
+      window.removeEventListener('online', onReturn)
       authSubscription.unsubscribe()
       if (debounceTimer) clearTimeout(debounceTimer)
       if (pollTimer) clearInterval(pollTimer)

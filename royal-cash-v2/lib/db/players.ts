@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { alreadySaved } from '@/lib/db/already-saved'
 import type { Player } from '@/lib/domain/types'
 import { canViewPlayerPrivateData } from '@/lib/auth/player-privacy'
 
@@ -184,6 +185,10 @@ export async function createPlayer(
     .select()
     .single()
 
-  if (error) throw error
+  if (error) {
+    const saved = await alreadySaved<Player>(supabase, 'players', error, { id, group_id: groupId, display_name: trimmedName })
+    if (saved) return saved
+    throw error
+  }
   return data
 }

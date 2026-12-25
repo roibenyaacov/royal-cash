@@ -19,6 +19,13 @@ const PUBLIC_PATHS = [
   '/api/assetlinks',
 ]
 
+/** A redirect that keeps a session renewed on this very request. */
+function redirectTo(url: URL, from: NextResponse) {
+  const redirect = NextResponse.redirect(url)
+  from.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie))
+  return redirect
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
@@ -36,14 +43,14 @@ export async function proxy(request: NextRequest) {
   if (!isAuthenticated && !isPublic && pathname !== '/') {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
-    return NextResponse.redirect(url)
+    return redirectTo(url, response)
   }
 
   // The landing page is for people who have not signed in yet.
   if (isAuthenticated && (pathname === '/login' || pathname === '/')) {
     const url = request.nextUrl.clone()
     url.pathname = '/groups'
-    return NextResponse.redirect(url)
+    return redirectTo(url, response)
   }
 
   response.headers.set(
